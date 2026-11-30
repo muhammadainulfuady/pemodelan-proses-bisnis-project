@@ -1,67 +1,124 @@
-<<<<<<< HEAD
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Simulasi Pengajuan Cuti Mahasiswa
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## Cara Menjalankan
 
-## About Laravel
+Ikuti langkah-langkah berikut setelah mengunduh atau menyalin project.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+### 1. Siapkan kebutuhan
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP **8.2 atau lebih baru** beserta ekstensi yang dibutuhkan Laravel.
+- Composer.
+- MySQL atau MariaDB (contohnya dari XAMPP).
+- Node.js dan npm, untuk membangun aset antarmuka.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Jalankan MySQL dari XAMPP Control Panel sebelum melanjutkan.
 
-## Learning Laravel
+### 2. Buat dan isi dua database
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+Project ini menggunakan **dua database MySQL**: `db_siakad` dan `db_unit_fasilitas`. Sebelum mengatur `.env` atau menjalankan aplikasi, impor file [`db.sql`](db.sql) satu kali ke server MySQL.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Cara paling mudah menggunakan phpMyAdmin:
 
-## Laravel Sponsors
+1. Buka `http://localhost/phpmyadmin`.
+2. Pilih tab **Import**.
+3. Pilih file `db.sql` dari folder utama project.
+4. Klik **Import** atau **Go**.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+File SQL tersebut membuat kedua database, tabel, serta data awal yang dibutuhkan aplikasi. Pastikan proses import berhasil dan database `db_siakad` serta `db_unit_fasilitas` terlihat di phpMyAdmin. Alternatifnya, jalankan `db.sql` melalui klien MySQL.
 
-### Premium Partners
+### 3. Masuk ke folder project
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Buka terminal di folder yang berisi `artisan`, `composer.json`, dan `db.sql`:
 
-## Contributing
+```bash
+cd simulasi-cuti
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Jika terminal sudah berada di folder tersebut, langkah ini tidak perlu diulang.
 
-## Code of Conduct
+### 4. Pasang dependency PHP
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+```bash
+composer install
+```
 
-## Security Vulnerabilities
+### 5. Buat file konfigurasi `.env`
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Project yang diunduh hanya menyertakan `.env.example` sebagai **template konfigurasi**. Ini normal: `.env` berisi pengaturan lokal mesin masing-masing dan umumnya tidak dibagikan. Salin template tersebut:
 
-## License
+**Windows PowerShell:**
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-=======
-# Halo om saya ridwan
+```powershell
+Copy-Item .env.example .env
+```
 
-# Iya om saya murif
+**macOS/Linux/Git Bash:**
 
-# Oke Thanks for watching
->>>>>>> 32ed3f9929b87d634cc8d9c775e97ba90770dc34
+```bash
+cp .env.example .env
+```
+
+Buka `.env` dan sesuaikan konfigurasi MySQL. Contoh default XAMPP (MySQL di `127.0.0.1:3306`, user `root`, tanpa password):
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=db_siakad
+DB_USERNAME=root
+DB_PASSWORD=
+DB_UNIT_DATABASE=db_unit_fasilitas
+```
+
+Jika MySQL Anda memakai password atau port berbeda, ubah `DB_PASSWORD` atau `DB_PORT` sesuai konfigurasi lokal. Pastikan kedua nama database tetap cocok dengan yang dibuat oleh `db.sql`.
+
+### 6. Buat application key Laravel
+
+```bash
+php artisan key:generate
+```
+
+Perintah ini mengisi `APP_KEY` di `.env`.
+
+### 7. Pasang dependency frontend dan bangun aset
+
+```bash
+npm install
+npm run build
+```
+
+### 8. Jalankan aplikasi
+
+```bash
+php artisan serve
+```
+
+Buka URL yang ditampilkan terminal, biasanya <http://127.0.0.1:8000>.
+
+### Catatan database
+
+Data aplikasi dan data unit disimpan pada **dua database terpisah** sesuai `db.sql`; keduanya harus tersedia agar pemeriksaan pengajuan dapat berjalan. Jangan menjalankan `php artisan migrate` sebagai pengganti impor `db.sql`: struktur dan data awal project ini disediakan dalam file SQL tersebut.
+
+## Tentang Project
+
+Aplikasi ini merupakan simulasi alur pengajuan cuti mahasiswa berbasis **Laravel 12**. Mahasiswa dapat melihat status akademik, menjalankan pemeriksaan persyaratan akademik dan tunggakan, mengajukan cuti, serta mengunggah berkas. Pengajuan kemudian dapat diproses oleh peran terkait, termasuk DPA/Jurusan dan BAKK. Aplikasi juga menyediakan simulasi data dan pembuatan surat.
+
+### Database
+
+- **`db_siakad`** menyimpan data mahasiswa, pengajuan cuti, berkas, dan pengaturan jurusan.
+- **`db_unit_fasilitas`** menyimpan informasi tunggakan unit seperti perpustakaan, laboratorium, dan fakultas.
+
+### Teknologi
+
+- Laravel 12 dan PHP 8.2+.
+- MySQL/MariaDB.
+- Blade, Tailwind CSS 4, dan Vite.
+- DomPDF untuk dokumen PDF.
+
+### Pengujian
+
+Jalankan suite pengujian Laravel dengan:
+
+```bash
+php artisan test
+```
