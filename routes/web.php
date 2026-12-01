@@ -25,4 +25,5 @@ Route::get('/jurusan/pengajuan/{pengajuan}/detail', [JurusanController::class, '
 Route::post('/jurusan/tanda-tangan', [JurusanController::class, 'tandaTangan'])->name('jurusan.tanda-tangan');
 Route::post('/jurusan/tanda-tangan/upload', [JurusanController::class, 'uploadTandaTangan'])->name('jurusan.tanda-tangan.upload');
 Route::get('/bakk', [BakkController::class, 'index'])->name('bakk');
+Route::get('/bakk/berkas/{berkas}/preview', [BakkController::class, 'preview'])->name('bakk.berkas.preview');
 Route::post('/bakk/pengajuan/{pengajuan}', [BakkController::class, 'aksi'])->name('bakk.aksi');

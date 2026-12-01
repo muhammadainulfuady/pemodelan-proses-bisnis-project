@@ -87,7 +87,21 @@ npm install
 npm run build
 ```
 
-### 8. Jalankan aplikasi
+### 8. Siapkan penyimpanan berkas
+
+Berkas unggahan disimpan pada disk `public` Laravel di `storage/app/public`. Pastikan folder penyimpanan dapat ditulisi oleh PHP/web server. Pratinjau berkas pada halaman BAKK disajikan oleh endpoint aplikasi dan **tidak bergantung pada symlink `public/storage`**, sehingga clone baru tidak memerlukan symlink untuk menampilkan berkas.
+
+Untuk integrasi lain yang mengakses file melalui URL `/storage/...`, buat symlink Laravel secara opsional:
+
+```bash
+php artisan storage:link
+```
+
+Perintah ini membuat `public/storage` menuju `storage/app/public`; jalankan dari root project setelah direktori `storage/app/public` tersedia. Di Windows, jika pembuatan symlink ditolak, jalankan terminal dengan izin yang sesuai atau gunakan Developer Mode. Pratinjau di BAKK tetap bekerja tanpa langkah opsional ini.
+
+**Penting:** GitHub tidak menyimpan file unggahan lokal. Setelah clone baru, pratinjau akan tampil untuk berkas yang diunggah ke aplikasi tersebut. Catatan baris berkas di database saja tidak memulihkan file fisiknya; jika memindahkan database, salin juga file terkait dari `storage/app/public` pada instalasi lama.
+
+### 9. Jalankan aplikasi
 
 ```bash
 php artisan serve
@@ -95,9 +109,9 @@ php artisan serve
 
 Buka URL yang ditampilkan terminal, biasanya <http://127.0.0.1:8000>.
 
-### Catatan database
+### Catatan database dan berkas
 
-Data aplikasi dan data unit disimpan pada **dua database terpisah** sesuai `db.sql`; keduanya harus tersedia agar pemeriksaan pengajuan dapat berjalan. Jangan menjalankan `php artisan migrate` sebagai pengganti impor `db.sql`: struktur dan data awal project ini disediakan dalam file SQL tersebut.
+Data aplikasi dan data unit disimpan pada **dua database terpisah** sesuai `db.sql`; keduanya harus tersedia agar pemeriksaan pengajuan dapat berjalan. Jangan menjalankan `php artisan migrate` sebagai pengganti impor `db.sql`: struktur dan data awal project ini disediakan dalam file SQL tersebut. File unggahan disimpan di filesystem lokal (bukan di GitHub atau `db.sql`), di `storage/app/public/berkas`.
 
 ## Tentang Project
 
