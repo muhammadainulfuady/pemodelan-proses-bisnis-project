@@ -3,8 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\BerkasCuti;
-use Illuminate\Filesystem\FilesystemAdapter;
+use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery;
@@ -17,6 +18,16 @@ class BakkFilePreviewTest extends TestCase
     {
         parent::setUp();
 
+        Schema::create('users', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('email')->unique();
+            $table->string('password');
+            $table->string('role')->default('mahasiswa');
+            $table->unsignedBigInteger('mahasiswa_id')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('berkas_cuti', function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('pengajuan_cuti_id');
@@ -25,9 +36,18 @@ class BakkFilePreviewTest extends TestCase
             $table->string('status_verifikasi')->default('menunggu');
             $table->timestamps();
         });
+
+        $bakkUser = User::create([
+            'name' => 'Petugas BAKK',
+            'email' => 'bakk@siakad.ac.id',
+            'password' => 'password',
+            'role' => 'bakk',
+        ]);
+
+        $this->actingAs($bakkUser);
     }
 
-    public function test_bakk_preview_serves_a_public_disk_file_without_a_public_storage_symlink(): void
+    public function test_bakk_preview_serves_a_private_local_disk_file_without_a_public_storage_symlink(): void
     {
         $berkas = new BerkasCuti([
             'pengajuan_cuti_id' => 1,
@@ -40,7 +60,7 @@ class BakkFilePreviewTest extends TestCase
         $disk = Mockery::mock(FilesystemAdapter::class);
         $disk->shouldReceive('exists')->once()->with('berkas/contoh.png')->andReturn(true);
         $disk->shouldReceive('path')->once()->with('berkas/contoh.png')->andReturn(__FILE__);
-        Storage::shouldReceive('disk')->once()->with('public')->andReturn($disk);
+        Storage::shouldReceive('disk')->once()->with('local')->andReturn($disk);
 
         $response = $this->get(route('bakk.berkas.preview', ['berkas' => $berkas->id]));
 
@@ -59,10 +79,14 @@ class BakkFilePreviewTest extends TestCase
         ]);
         $berkas->save();
 
-        $disk = Mockery::mock(FilesystemAdapter::class);
-        $disk->shouldReceive('exists')->once()->with('berkas/hilang.png')->andReturn(false);
+        $localDisk = Mockery::mock(FilesystemAdapter::class);
+        $localDisk->shouldReceive('exists')->once()->with('berkas/hilang.png')->andReturn(false);
 
-        Storage::shouldReceive('disk')->once()->with('public')->andReturn($disk);
+        $publicDisk = Mockery::mock(FilesystemAdapter::class);
+        $publicDisk->shouldReceive('exists')->once()->with('berkas/hilang.png')->andReturn(false);
+
+        Storage::shouldReceive('disk')->once()->with('local')->andReturn($localDisk);
+        Storage::shouldReceive('disk')->once()->with('public')->andReturn($publicDisk);
 
         $this->get(route('bakk.berkas.preview', ['berkas' => $berkas->id]))->assertNotFound();
     }
