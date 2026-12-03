@@ -1,0 +1,6 @@
+@echo off
+cd /d "%~dp0"
+echo Mengoptimalkan cache Laravel...
+php artisan optimize >nul 2>&1
+echo Menjalankan SIAKAD Cuti Kuliah UTM (Mode Cepat OPcache) di http://127.0.0.1:8000 ...
+php -d zend_extension=opcache -d opcache.enable=1 -d opcache.enable_cli=1 -d opcache.memory_consumption=128 -d opcache.max_accelerated_files=10000 -d opcache.validate_timestamps=1 -d opcache.revalidate_freq=10 -d realpath_cache_size=16M -d realpath_cache_ttl=600 -S 127.0.0.1:8000 -t public
