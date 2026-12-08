@@ -44,42 +44,16 @@ class FreshSeeder extends Seeder
             ]
         );
 
-        User::updateOrCreate(
-            ['email' => 'dekan.ft@utm.ac.id'],
+        $pimpinan = User::updateOrCreate(
+            ['email' => 'akademik.ft@utm.ac.id'],
             [
-                'name' => 'Prof. Dr. Ir. Arif Muntasa, S.Si., M.T.',
+                'name' => 'Pimpinan Akademik FT (DPA, Koorprodi, Dekan)',
                 'password' => $password,
-                'role' => User::ROLE_DEKAN,
+                'role' => User::ROLE_PIMPINAN,
                 'nip_nim' => '197503182002121002',
-                'prodi' => null,
-                'fakultas' => 'Fakultas Teknik',
-                'jabatan' => 'Dekan Fakultas Teknik',
-            ]
-        );
-
-        User::updateOrCreate(
-            ['email' => 'kaprodi.tif@utm.ac.id'],
-            [
-                'name' => 'Dr. Fika Hastarita Rachman, S.T., M.Eng.',
-                'password' => $password,
-                'role' => User::ROLE_KAPRODI,
-                'nip_nim' => '198207102008122003',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
-                'jabatan' => 'Koordinator Prodi Teknik Informatika',
-            ]
-        );
-
-        $dpa = User::updateOrCreate(
-            ['email' => 'dpa.tif@utm.ac.id'],
-            [
-                'name' => 'Rika Yunitarini, S.T., M.T.',
-                'password' => $password,
-                'role' => User::ROLE_DPA,
-                'nip_nim' => '198406152010122004',
-                'prodi' => 'Teknik Informatika',
-                'fakultas' => 'Fakultas Teknik',
-                'jabatan' => 'Dosen Pembimbing Akademik (DPA)',
+                'jabatan' => 'Persetujuan Terpadu (DPA, Koorprodi, Dekan)',
             ]
         );
 
@@ -99,11 +73,12 @@ class FreshSeeder extends Seeder
         MahasiswaProfile::updateOrCreate(
             ['user_id' => $mahasiswaFresh->id],
             [
-                'dpa_id' => $dpa->id,
+                'dpa_id' => $pimpinan->id,
                 'nim' => '240411100000',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
                 'angkatan' => 2024,
+                'semester_studi_tempuh' => 4,
                 'semester_berjalan' => '2026/2027 Ganjil',
                 'status_akademik' => 'Aktif',
                 'total_cuti_diambil' => 0,

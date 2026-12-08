@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('prodi');
             $table->string('fakultas');
             $table->unsignedSmallInteger('angkatan')->default(2024);
+            $table->unsignedTinyInteger('semester_studi_tempuh')->default(4);
             $table->string('semester_berjalan', 50)->default('2026/2027 Ganjil');
             $table->enum('status_akademik', ['Aktif', 'Cuti', 'Nonaktif'])->default('Aktif');
             $table->unsignedTinyInteger('total_cuti_diambil')->default(0);
@@ -34,6 +35,9 @@ return new class extends Migration
             $table->string('deskripsi');
             $table->unsignedBigInteger('nominal')->default(0);
             $table->enum('status', ['aktif', 'bebas'])->default('aktif');
+            $table->string('surat_bebas_path')->nullable();
+            $table->string('surat_bebas_nama')->nullable();
+            $table->timestamp('surat_diunggah_at')->nullable();
             $table->timestamp('diselesaikan_at')->nullable();
             $table->foreignId('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();

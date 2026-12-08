@@ -17,6 +17,10 @@ return new class extends Migration
             $table->text('alasan_cuti');
             $table->string('surat_izin_ortu_path');
             $table->string('surat_izin_ortu_nama');
+            $table->string('ktm_path')->nullable();
+            $table->string('ktm_nama')->nullable();
+            $table->string('khs_path')->nullable();
+            $table->string('khs_nama')->nullable();
 
             $table->enum('status', [
                 'ditolak_awal',
@@ -30,8 +34,9 @@ return new class extends Migration
                 'selesai_aktif_kembali',
             ])->default('menunggu_persetujuan_akademik')->index();
 
-            // Validasi Kelayakan Awal Paralel (2 Cabang AND)
+            // Validasi Kelayakan Awal Paralel (3 Cabang AND: Status Aktif, Min. 2 Semester, Kuota Cuti)
             $table->boolean('validasi_aktif_lolos')->default(true);
+            $table->boolean('validasi_semester_lolos')->default(true);
             $table->boolean('validasi_kuota_lolos')->default(true);
 
             // Pengecekan Bebas Tanggungan Paralel (3 Unit + Loop)
@@ -45,11 +50,11 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Persetujuan Digital Paralel Pimpinan Akademik (DPA, Kaprodi, Dekan)
+        // Persetujuan Digital Terpadu Pimpinan Akademik (DPA, Koorprodi, Dekan)
         Schema::create('persetujuan_akademiks', function (Blueprint $table) {
             $table->id();
             $table->foreignId('pengajuan_cuti_id')->constrained('pengajuan_cutis')->cascadeOnDelete();
-            $table->enum('role_penyetuju', ['dpa', 'kaprodi', 'dekan']);
+            $table->enum('role_penyetuju', ['pimpinan_akademik', 'dpa', 'kaprodi', 'dekan']);
             $table->foreignId('penyetuju_id')->nullable()->constrained('users')->nullOnDelete();
             $table->enum('status', ['menunggu', 'disetujui', 'ditolak'])->default('menunggu');
             $table->text('catatan')->nullable();

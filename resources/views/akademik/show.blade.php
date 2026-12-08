@@ -19,12 +19,28 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-6">
             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-                <h2 class="text-base font-semibold text-slate-900">Data Pemohon &amp; Dokumen Pendukung</h2>
-                <a href="{{ route('akademik.unduh-izin', $pengajuan) }}"
-                   class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
-                    <x-icon name="download" class="w-4 h-4" />
-                    <span>Unduh Surat Izin Orang Tua (PDF)</span>
-                </a>
+                <h2 class="text-base font-semibold text-slate-900">Data Pemohon &amp; Berkas Syarat Cuti</h2>
+                <div class="flex flex-wrap items-center gap-2">
+                    <a href="{{ route('akademik.unduh-dokumen', [$pengajuan, 'izin']) }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                        <x-icon name="download" class="w-3.5 h-3.5" />
+                        <span>Surat Izin Ortu</span>
+                    </a>
+                    @if($pengajuan->ktm_path)
+                        <a href="{{ route('akademik.unduh-dokumen', [$pengajuan, 'ktm']) }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                            <x-icon name="download" class="w-3.5 h-3.5" />
+                            <span>KTM</span>
+                        </a>
+                    @endif
+                    @if($pengajuan->khs_path)
+                        <a href="{{ route('akademik.unduh-dokumen', [$pengajuan, 'khs']) }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 transition">
+                            <x-icon name="download" class="w-3.5 h-3.5" />
+                            <span>KHS</span>
+                        </a>
+                    @endif
+                </div>
             </div>
 
             <dl class="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
@@ -41,8 +57,8 @@
                     <dd class="font-medium text-slate-900 mt-1">{{ $profile->prodi }} - {{ $profile->fakultas }}</dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-slate-500">Dosen Pembimbing Akademik</dt>
-                    <dd class="font-medium text-slate-900 mt-1">{{ $profile->dpa?->name ?? '-' }}</dd>
+                    <dt class="text-xs text-slate-500">Masa Studi Ditempuh</dt>
+                    <dd class="font-medium text-slate-900 mt-1">{{ $profile->semester_studi_tempuh ?? 4 }} semester (Syarat min. 2 semester)</dd>
                 </div>
                 <div>
                     <dt class="text-xs text-slate-500">Periode &amp; Durasi Cuti</dt>
@@ -59,15 +75,15 @@
             </dl>
 
             <div class="pt-4 border-t border-slate-200 space-y-3">
-                <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Status Persetujuan Paralel</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Status Persetujuan Terpadu (DPA, Koorprodi, Dekan)</h3>
+                <div class="grid grid-cols-1 gap-3 text-xs">
                     @foreach($pengajuan->persetujuanAkademiks as $pa)
                         <div class="p-3.5 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1">
-                            <div class="font-semibold text-slate-900">{{ strtoupper($pa->role_penyetuju) }}</div>
+                            <div class="font-semibold text-slate-900">{{ $pa->roleLabel() }}</div>
                             <div class="{{ $pa->status === 'disetujui' ? 'text-emerald-700 font-medium' : ($pa->status === 'ditolak' ? 'text-red-700 font-medium' : 'text-slate-500') }}">
                                 {{ ucfirst($pa->status) }}
                             </div>
-                            <div class="text-[11px] text-slate-500 truncate">{{ $pa->penyetuju?->name ?? 'Belum diputuskan' }}</div>
+                            <div class="text-[11px] text-slate-500 truncate">{{ $pa->penyetuju?->name ?? 'Menunggu keputusan terpadu' }}</div>
                         </div>
                     @endforeach
                 </div>
@@ -105,7 +121,7 @@
                     </div>
 
                     <p class="text-xs text-slate-500 leading-relaxed">
-                        Jika salah satu pimpinan menolak, status pengajuan otomatis menjadi <strong>Ditolak Fakultas</strong>. Jika ketiganya menyetujui, sistem otomatis mengecek bebas tanggungan unit.
+                        Persetujuan DPA, Koorprodi, dan Dekan dijadikan <strong>1 persetujuan terpadu</strong>. Jika ditolak, status pengajuan menjadi <strong>Ditolak Fakultas</strong>. Jika disetujui, sistem langsung memeriksa bebas tanggungan unit.
                     </p>
 
                     <button type="submit" class="w-full py-2.5 px-5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium transition cursor-pointer">

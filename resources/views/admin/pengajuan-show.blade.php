@@ -29,10 +29,21 @@
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-sm">
         <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
-            <div class="text-xs text-slate-500 font-medium">Mahasiswa</div>
+            <div class="text-xs text-slate-500 font-medium">Mahasiswa &amp; Berkas Syarat</div>
             <div class="text-base font-semibold text-slate-900">{{ $profile->user->name }}</div>
-            <div class="text-xs text-slate-600">{{ $profile->nim }} - {{ $profile->prodi }}</div>
+            <div class="text-xs text-slate-600">{{ $profile->nim }} - {{ $profile->prodi }} ({{ $profile->semester_studi_tempuh ?? 4 }} sem.)</div>
             <div class="text-xs text-slate-600">Status Akademik: <strong>{{ $profile->status_akademik }}</strong></div>
+            <div class="pt-2 flex flex-wrap gap-2 text-xs">
+                <a href="{{ route('admin.pengajuan.unduh-dokumen', [$pengajuan, 'izin']) }}" class="text-blue-700 hover:underline font-medium">Izin Ortu</a>
+                @if($pengajuan->ktm_path)
+                    <span>|</span>
+                    <a href="{{ route('admin.pengajuan.unduh-dokumen', [$pengajuan, 'ktm']) }}" class="text-blue-700 hover:underline font-medium">KTM</a>
+                @endif
+                @if($pengajuan->khs_path)
+                    <span>|</span>
+                    <a href="{{ route('admin.pengajuan.unduh-dokumen', [$pengajuan, 'khs']) }}" class="text-blue-700 hover:underline font-medium">KHS</a>
+                @endif
+            </div>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
             <div class="text-xs text-slate-500 font-medium">Arsip Surat Cuti (TTE)</div>
@@ -62,9 +73,9 @@
 
     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
-            <h3 class="text-sm font-semibold text-slate-900">Ringkasan Persetujuan Akademik</h3>
+            <h3 class="text-sm font-semibold text-slate-900">Ringkasan Persetujuan Terpadu (DPA, Koorprodi, Dekan)</h3>
         </div>
-        <div class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+        <div class="p-6 grid grid-cols-1 gap-4 text-sm">
             @foreach($pengajuan->persetujuanAkademiks as $pa)
                 <div class="p-4 rounded-lg border border-slate-200 bg-slate-50/70 space-y-1">
                     <div class="text-xs font-semibold text-slate-900">{{ $pa->roleLabel() }}</div>
@@ -76,5 +87,42 @@
             @endforeach
         </div>
     </div>
+
+    @if(isset($tanggunganUnits) && $tanggunganUnits->isNotEmpty())
+        <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 bg-slate-50">
+                <h3 class="text-sm font-semibold text-slate-900">Verifikasi Surat Bebas Tanggungan Mahasiswa</h3>
+            </div>
+            <div class="divide-y divide-slate-100">
+                @foreach($tanggunganUnits as $t)
+                    <div class="px-6 py-4 flex flex-wrap items-center justify-between gap-4 text-sm">
+                        <div>
+                            <div class="font-semibold text-slate-900">{{ $t->unitLabel() }} - <span class="{{ $t->status === 'bebas' ? 'text-emerald-700' : 'text-amber-700' }}">{{ ucfirst($t->status) }}</span></div>
+                            <div class="text-xs text-slate-600 mt-0.5">{{ $t->deskripsi }}</div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3">
+                            @if($t->sudahUnggahSurat())
+                                <a href="{{ route('admin.tanggungan.unduh-surat', $t) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-xs font-medium text-blue-700">
+                                    <x-icon name="download" class="w-3.5 h-3.5" />
+                                    <span>Unduh Surat PDF</span>
+                                </a>
+                            @endif
+                            @if($t->status === 'aktif' && !$t->sudahUnggahSurat())
+                                <span class="text-xs text-slate-400">Menunggu mahasiswa unggah surat</span>
+                            @else
+                                <form method="POST" action="{{ route('admin.tanggungan.toggle', $t) }}">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="px-3.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer {{ $t->status === 'aktif' ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
+                                        {{ $t->status === 'aktif' ? 'Verifikasi & Ubah Bebas' : 'Aktifkan Kembali' }}
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
 </div>
 @endsection

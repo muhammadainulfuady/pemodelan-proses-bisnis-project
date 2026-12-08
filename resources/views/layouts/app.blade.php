@@ -20,7 +20,7 @@
                 ['label' => 'Aktif Kembali', 'route' => 'mahasiswa.aktif-kembali.index', 'pattern' => 'mahasiswa.aktif-kembali.*', 'icon' => 'refresh'],
                 ['label' => 'KRS Online', 'route' => 'mahasiswa.krs.index', 'pattern' => 'mahasiswa.krs.*', 'icon' => 'book-open'],
             ],
-            'dpa', 'kaprodi', 'dekan' => [
+            'pimpinan_akademik', 'dpa', 'kaprodi', 'dekan' => [
                 ['label' => 'Persetujuan Cuti', 'route' => 'akademik.dashboard', 'pattern' => 'akademik.*', 'icon' => 'clipboard-check'],
             ],
             'kepala_bakk' => [

@@ -28,13 +28,11 @@ class TestingSeeder extends Seeder
         $this->call(FreshSeeder::class);
 
         $password = Hash::make('password');
-        $dpa = User::where('email', 'dpa.tif@utm.ac.id')->firstOrFail();
-        $kaprodi = User::where('email', 'kaprodi.tif@utm.ac.id')->firstOrFail();
-        $dekan = User::where('email', 'dekan.ft@utm.ac.id')->firstOrFail();
+        $pimpinan = User::where('email', 'akademik.ft@utm.ac.id')->firstOrFail();
         $bakk = User::where('email', 'bakk@utm.ac.id')->firstOrFail();
         $admin = User::where('email', 'admin@utm.ac.id')->firstOrFail();
 
-        // Mahasiswa A: Happy Path
+        // Mahasiswa A: Happy Path (4 semester ditempuh, aktif, kuota 0/2, bebas tanggungan)
         $mhsA = User::updateOrCreate(
             ['email' => 'mahasiswa.a@utm.ac.id'],
             [
@@ -50,11 +48,12 @@ class TestingSeeder extends Seeder
         MahasiswaProfile::updateOrCreate(
             ['user_id' => $mhsA->id],
             [
-                'dpa_id' => $dpa->id,
+                'dpa_id' => $pimpinan->id,
                 'nim' => '240411100001',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
                 'angkatan' => 2024,
+                'semester_studi_tempuh' => 4,
                 'semester_berjalan' => '2026/2027 Ganjil',
                 'status_akademik' => 'Aktif',
                 'total_cuti_diambil' => 0,
@@ -80,11 +79,12 @@ class TestingSeeder extends Seeder
         MahasiswaProfile::updateOrCreate(
             ['user_id' => $mhsB->id],
             [
-                'dpa_id' => $dpa->id,
+                'dpa_id' => $pimpinan->id,
                 'nim' => '220411100002',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
                 'angkatan' => 2022,
+                'semester_studi_tempuh' => 6,
                 'semester_berjalan' => '2026/2027 Ganjil',
                 'status_akademik' => 'Aktif',
                 'total_cuti_diambil' => 2,
@@ -94,7 +94,38 @@ class TestingSeeder extends Seeder
             ]
         );
 
-        // Mahasiswa C: Aktif + Tanggungan Perpustakaan & Laboratorium -> Uji Loop Tanggungan
+        // Mahasiswa E: Baru Menempuh 1 Semester (< 2 Semester) -> Uji Penolakan Otomatis Syarat Minimal 2 Semester
+        $mhsE = User::updateOrCreate(
+            ['email' => 'mahasiswa.e@utm.ac.id'],
+            [
+                'name' => 'Eka Putra (Mahasiswa Baru)',
+                'password' => $password,
+                'role' => User::ROLE_MAHASISWA,
+                'nip_nim' => '260411100005',
+                'prodi' => 'Teknik Informatika',
+                'fakultas' => 'Fakultas Teknik',
+                'jabatan' => 'Mahasiswa S1',
+            ]
+        );
+        MahasiswaProfile::updateOrCreate(
+            ['user_id' => $mhsE->id],
+            [
+                'dpa_id' => $pimpinan->id,
+                'nim' => '260411100005',
+                'prodi' => 'Teknik Informatika',
+                'fakultas' => 'Fakultas Teknik',
+                'angkatan' => 2026,
+                'semester_studi_tempuh' => 1,
+                'semester_berjalan' => '2026/2027 Ganjil',
+                'status_akademik' => 'Aktif',
+                'total_cuti_diambil' => 0,
+                'max_kuota_cuti' => 2,
+                'nominal_ukt' => 4000000,
+                'akses_krs' => true,
+            ]
+        );
+
+        // Mahasiswa C: Aktif + Tanggungan Perpustakaan & Laboratorium -> Uji Upload Surat & Verifikasi Admin SIAKAD
         $mhsC = User::updateOrCreate(
             ['email' => 'mahasiswa.c@utm.ac.id'],
             [
@@ -110,11 +141,12 @@ class TestingSeeder extends Seeder
         $profileC = MahasiswaProfile::updateOrCreate(
             ['user_id' => $mhsC->id],
             [
-                'dpa_id' => $dpa->id,
+                'dpa_id' => $pimpinan->id,
                 'nim' => '240411100003',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
                 'angkatan' => 2024,
+                'semester_studi_tempuh' => 4,
                 'semester_berjalan' => '2026/2027 Ganjil',
                 'status_akademik' => 'Aktif',
                 'total_cuti_diambil' => 0,
@@ -159,11 +191,12 @@ class TestingSeeder extends Seeder
         $profileD = MahasiswaProfile::updateOrCreate(
             ['user_id' => $mhsD->id],
             [
-                'dpa_id' => $dpa->id,
+                'dpa_id' => $pimpinan->id,
                 'nim' => '230411100004',
                 'prodi' => 'Teknik Informatika',
                 'fakultas' => 'Fakultas Teknik',
                 'angkatan' => 2023,
+                'semester_studi_tempuh' => 5,
                 'semester_berjalan' => '2026/2027 Ganjil',
                 'status_akademik' => 'Cuti',
                 'total_cuti_diambil' => 1,
@@ -183,8 +216,13 @@ class TestingSeeder extends Seeder
                 'alasan_cuti' => 'Pemulihan kesehatan pasca operasi sesuai surat keterangan medis rumah sakit selama satu semester.',
                 'surat_izin_ortu_path' => 'surat_izin_ortu/sample_izin_ortu_dimas.pdf',
                 'surat_izin_ortu_nama' => 'Surat_Izin_Orang_Tua_Dimas_Pratama.pdf',
+                'ktm_path' => 'dokumen_ktm/sample_ktm_dimas.pdf',
+                'ktm_nama' => 'KTM_Dimas_Pratama.pdf',
+                'khs_path' => 'dokumen_khs/sample_khs_dimas.pdf',
+                'khs_nama' => 'KHS_Dimas_Pratama.pdf',
                 'status' => PengajuanCuti::STATUS_SURAT_TERBIT,
                 'validasi_aktif_lolos' => true,
+                'validasi_semester_lolos' => true,
                 'validasi_kuota_lolos' => true,
                 'cek_perpus_bebas' => true,
                 'cek_lab_bebas' => true,
@@ -193,20 +231,14 @@ class TestingSeeder extends Seeder
                 'masa_cuti_selesai_simulasi' => false,
             ]);
 
-            foreach ([
-                ['dpa', $dpa->id, 'Disetujui oleh DPA setelah konsultasi rencana studi.'],
-                ['kaprodi', $kaprodi->id, 'Disetujui tingkat Program Studi Teknik Informatika.'],
-                ['dekan', $dekan->id, 'Disetujui tingkat Fakultas Teknik UTM.'],
-            ] as [$roleP, $uid, $cat]) {
-                PersetujuanAkademik::create([
-                    'pengajuan_cuti_id' => $pengajuanD->id,
-                    'role_penyetuju' => $roleP,
-                    'penyetuju_id' => $uid,
-                    'status' => PersetujuanAkademik::STATUS_DISETUJUI,
-                    'catatan' => $cat,
-                    'diputuskan_at' => $now->copy()->subDays(30),
-                ]);
-            }
+            PersetujuanAkademik::create([
+                'pengajuan_cuti_id' => $pengajuanD->id,
+                'role_penyetuju' => PersetujuanAkademik::ROLE_TERPADU,
+                'penyetuju_id' => $pimpinan->id,
+                'status' => PersetujuanAkademik::STATUS_DISETUJUI,
+                'catatan' => 'Disetujui terpadu oleh Pimpinan Akademik (DPA, Koorprodi, & Dekan) Fakultas Teknik UTM.',
+                'diputuskan_at' => $now->copy()->subDays(30),
+            ]);
 
             TagihanVa::create([
                 'kode_va' => '88025230411100004',
@@ -239,9 +271,9 @@ class TestingSeeder extends Seeder
 
             $logs = [
                 ['Mahasiswa', 'StartEvent', 'Kebutuhan Cuti Kuliah Muncul', 'Pengajuan dimulai melalui menu cuti Portal SIAKAD UTM.', null, $mhsD->id],
-                ['Sistem SIAKAD Terintegrasi', 'ParallelGateway', 'Validasi Kelayakan Awal (Status Aktif & Kuota Cuti)', 'Status akademik Aktif dan kuota cuti 0/2 memenuhi syarat.', 'Memenuhi', null],
-                ['Mahasiswa', 'Task', 'Mengisi Formulir Cuti Online & Mengunggah Surat Izin Orang Tua', 'Dokumen Izin Orang Tua (PDF) berhasil diunggah.', null, $mhsD->id],
-                ['Pimpinan Akademik (DPA, Kaprodi, Dekan)', 'ParallelGateway', 'Persetujuan Digital Paralel (DPA, Kaprodi, Dekan)', 'Ketiga pimpinan akademik menyetujui pengajuan cuti.', 'Disetujui', $dekan->id],
+                ['Sistem SIAKAD Terintegrasi', 'ParallelGateway', 'Validasi Kelayakan Awal (Status Aktif, Min. 2 Semester, & Kuota Cuti)', 'Status akademik Aktif, masa studi 5 semester (min. 2), dan kuota cuti 0/2 memenuhi syarat.', 'Memenuhi', null],
+                ['Mahasiswa', 'Task', 'Mengunduh Template & Mengunggah Syarat Cuti (Surat Izin Ortu, KTM, KHS)', 'Dokumen Surat Izin Orang Tua, KTM, dan KHS berhasil diunggah.', null, $mhsD->id],
+                ['Pimpinan Akademik (DPA, Koorprodi, Dekan)', 'Task', 'Memverifikasi & Menyetujui Cuti (DPA, Koorprodi, Dekan)', 'Pimpinan akademik menyetujui pengajuan cuti secara terpadu.', 'Disetujui', $pimpinan->id],
                 ['Sistem SIAKAD Terintegrasi', 'ParallelGateway', 'Pemeriksaan Bebas Tanggungan Unit (Perpus, Lab, Fakultas)', 'Seluruh unit terintegrasi menyatakan bebas tanggungan.', 'Bebas', null],
                 ['Bank Mitra (Payment Gateway)', 'Task', 'Memverifikasi Pembayaran VA SPP (25%)', 'Pembayaran VA 88025230411100004 sebesar Rp 1.000.000 terverifikasi Host-to-Host.', 'Lunas', $admin->id],
                 ['Sistem SIAKAD Terintegrasi', 'ParallelGateway', 'Mengubah Status Menjadi Cuti & Membuat Draf Surat Cuti Digital', 'Status akademik diperbarui menjadi Cuti dan draf nomor 0001/UN46.1/KM/CUTI/2026 dibuat.', 'Selesai', null],

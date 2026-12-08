@@ -56,11 +56,11 @@
                     </dd>
                 </div>
                 <div class="sm:col-span-2 pt-2 border-t border-slate-100">
-                    <dt class="text-xs text-slate-500 mb-2">Persetujuan Pimpinan Akademik</dt>
-                    <dd class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <dt class="text-xs text-slate-500 mb-2">Persetujuan Terpadu Pimpinan Akademik</dt>
+                    <dd class="grid grid-cols-1 gap-3 text-xs">
                         @foreach($pengajuan->persetujuanAkademiks as $pa)
                             <div class="p-3.5 rounded-lg border border-slate-200 bg-slate-50 space-y-0.5">
-                                <div class="font-semibold text-slate-900">{{ strtoupper($pa->role_penyetuju) }}</div>
+                                <div class="font-semibold text-slate-900">{{ $pa->roleLabel() }}</div>
                                 <div class="text-emerald-700 font-medium">{{ ucfirst($pa->status) }}</div>
                                 <div class="text-[11px] text-slate-500 truncate">{{ $pa->penyetuju?->name ?? '-' }}</div>
                             </div>

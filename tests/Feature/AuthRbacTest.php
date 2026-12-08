@@ -21,9 +21,7 @@ class AuthRbacTest extends TestCase
     {
         $roleRoutes = [
             'mahasiswa@utm.ac.id' => route('mahasiswa.dashboard'),
-            'dpa.tif@utm.ac.id' => route('akademik.dashboard'),
-            'kaprodi.tif@utm.ac.id' => route('akademik.dashboard'),
-            'dekan.ft@utm.ac.id' => route('akademik.dashboard'),
+            'akademik.ft@utm.ac.id' => route('akademik.dashboard'),
             'bakk@utm.ac.id' => route('bakk.dashboard'),
             'admin@utm.ac.id' => route('admin.dashboard'),
         ];
@@ -57,16 +55,16 @@ class AuthRbacTest extends TestCase
     public function test_role_middleware_enforces_rbac_boundaries(): void
     {
         $mahasiswa = User::where('email', 'mahasiswa@utm.ac.id')->firstOrFail();
-        $dpa = User::where('email', 'dpa.tif@utm.ac.id')->firstOrFail();
+        $pimpinan = User::where('email', 'akademik.ft@utm.ac.id')->firstOrFail();
         $bakk = User::where('email', 'bakk@utm.ac.id')->firstOrFail();
 
         $this->actingAs($mahasiswa)->get(route('akademik.dashboard'))->assertStatus(403);
         $this->actingAs($mahasiswa)->get(route('bakk.dashboard'))->assertStatus(403);
         $this->actingAs($mahasiswa)->get(route('admin.dashboard'))->assertStatus(403);
 
-        $this->actingAs($dpa)->get(route('mahasiswa.dashboard'))->assertStatus(403);
-        $this->actingAs($dpa)->get(route('bakk.dashboard'))->assertStatus(403);
-        $this->actingAs($dpa)->get(route('admin.dashboard'))->assertStatus(403);
+        $this->actingAs($pimpinan)->get(route('mahasiswa.dashboard'))->assertStatus(403);
+        $this->actingAs($pimpinan)->get(route('bakk.dashboard'))->assertStatus(403);
+        $this->actingAs($pimpinan)->get(route('admin.dashboard'))->assertStatus(403);
 
         $this->actingAs($bakk)->get(route('admin.dashboard'))->assertStatus(403);
     }
@@ -74,12 +72,12 @@ class AuthRbacTest extends TestCase
     public function test_one_click_role_switcher_switches_authenticated_session(): void
     {
         $mahasiswa = User::where('email', 'mahasiswa@utm.ac.id')->firstOrFail();
-        $dpa = User::where('email', 'dpa.tif@utm.ac.id')->firstOrFail();
+        $pimpinan = User::where('email', 'akademik.ft@utm.ac.id')->firstOrFail();
 
         $this->post(route('switch-role', $mahasiswa))->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($mahasiswa);
 
-        $this->post(route('switch-role', $dpa))->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($dpa);
+        $this->post(route('switch-role', $pimpinan))->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($pimpinan);
     }
 }

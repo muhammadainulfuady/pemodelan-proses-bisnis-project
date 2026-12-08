@@ -9,9 +9,9 @@
     $isDone = $pengajuan->status === \App\Models\PengajuanCuti::STATUS_SELESAI;
 
     $steps = [
-        ['num' => 1, 'label' => 'Validasi Awal'],
-        ['num' => 2, 'label' => 'Formulir & PDF'],
-        ['num' => 3, 'label' => 'Persetujuan Paralel'],
+        ['num' => 1, 'label' => 'Validasi 3 Syarat'],
+        ['num' => 2, 'label' => 'Template & Berkas'],
+        ['num' => 3, 'label' => 'Persetujuan Terpadu'],
         ['num' => 4, 'label' => 'Bebas Tanggungan'],
         ['num' => 5, 'label' => 'VA SPP 25%'],
         ['num' => 6, 'label' => 'TTE Kepala BAKK'],

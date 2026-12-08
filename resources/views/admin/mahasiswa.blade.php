@@ -32,6 +32,11 @@
                 </div>
 
                 <div class="lg:col-span-1">
+                    <label class="block text-xs font-medium text-slate-600 mb-1.5">Sem.</label>
+                    <input type="number" name="semester_studi_tempuh" value="{{ $mp->semester_studi_tempuh ?? 4 }}" min="1" max="14" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+
+                <div class="lg:col-span-1">
                     <label class="block text-xs font-medium text-slate-600 mb-1.5">Cuti</label>
                     <input type="number" name="total_cuti_diambil" value="{{ $mp->total_cuti_diambil }}" min="0" max="4" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 </div>
@@ -46,10 +51,10 @@
                     <input type="number" name="nominal_ukt" value="{{ $mp->nominal_ukt }}" min="0" step="50000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                 </div>
 
-                <div class="lg:col-span-2 pb-2">
-                    <label class="inline-flex items-center gap-2 cursor-pointer text-xs">
+                <div class="lg:col-span-1 pb-2">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs">
                         <input type="checkbox" name="akses_krs" value="1" @checked($mp->akses_krs) class="rounded border-slate-300 text-blue-700">
-                        <span class="font-medium text-slate-700">Akses KRS Aktif</span>
+                        <span class="font-medium text-slate-700">KRS</span>
                     </label>
                 </div>
 

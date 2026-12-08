@@ -12,6 +12,11 @@
             <p class="text-sm text-slate-500 mt-1">NIM {{ $profile->nim }} - {{ $profile->prodi }}, {{ $profile->fakultas }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ route('mahasiswa.pengajuan.template-izin') }}"
+               class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+                <x-icon name="download" class="w-4 h-4 text-blue-700" />
+                <span>Template Surat Orang Tua</span>
+            </a>
             @if($pengajuanBerjalan)
                 <a href="{{ route('mahasiswa.pengajuan.show', $pengajuanBerjalan) }}"
                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-sm font-medium transition">
@@ -45,8 +50,10 @@
             </p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-5">
-            <p class="text-xs font-medium text-slate-500">Dosen Pembimbing Akademik</p>
-            <p class="mt-2.5 text-sm font-semibold text-slate-900 truncate">{{ $profile->dpa?->name ?? '-' }}</p>
+            <p class="text-xs font-medium text-slate-500">Masa Studi Ditempuh</p>
+            <p class="mt-2.5 text-xl font-semibold {{ ($profile->semester_studi_tempuh ?? 4) >= 2 ? 'text-slate-900' : 'text-red-700' }}">
+                {{ $profile->semester_studi_tempuh ?? 4 }} <span class="text-xs font-normal text-slate-500">semester (min. 2)</span>
+            </p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-5">
             <p class="text-xs font-medium text-slate-500">Akses KRS Online</p>

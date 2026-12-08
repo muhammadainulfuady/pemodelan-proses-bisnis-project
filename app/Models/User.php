@@ -15,6 +15,7 @@ class User extends Authenticatable
     use HasFactory, Notifiable;
 
     public const ROLE_MAHASISWA = 'mahasiswa';
+    public const ROLE_PIMPINAN = 'pimpinan_akademik';
     public const ROLE_DPA = 'dpa';
     public const ROLE_KAPRODI = 'kaprodi';
     public const ROLE_DEKAN = 'dekan';
@@ -62,15 +63,16 @@ class User extends Authenticatable
 
     public function isPimpinanAkademik(): bool
     {
-        return in_array($this->role, [self::ROLE_DPA, self::ROLE_KAPRODI, self::ROLE_DEKAN], true);
+        return in_array($this->role, [self::ROLE_PIMPINAN, self::ROLE_DPA, self::ROLE_KAPRODI, self::ROLE_DEKAN], true);
     }
 
     public function roleLabel(): string
     {
         return match ($this->role) {
             self::ROLE_MAHASISWA => 'Mahasiswa',
+            self::ROLE_PIMPINAN => 'Pimpinan Akademik (DPA, Koorprodi, Dekan)',
             self::ROLE_DPA => 'Dosen Pembimbing Akademik (DPA)',
-            self::ROLE_KAPRODI => 'Ketua Program Studi',
+            self::ROLE_KAPRODI => 'Koordinator Program Studi (Koorprodi)',
             self::ROLE_DEKAN => 'Dekan Fakultas',
             self::ROLE_KEPALA_BAKK => 'Kepala BAKK',
             self::ROLE_ADMIN_SIAKAD => 'Admin SIAKAD',
@@ -82,9 +84,9 @@ class User extends Authenticatable
     {
         return match ($this->role) {
             self::ROLE_MAHASISWA => 'Mahasiswa',
-            self::ROLE_DPA, self::ROLE_KAPRODI, self::ROLE_DEKAN => 'Pimpinan Akademik',
+            self::ROLE_PIMPINAN, self::ROLE_DPA, self::ROLE_KAPRODI, self::ROLE_DEKAN => 'Pimpinan Akademik (DPA, Koorprodi, Dekan)',
             self::ROLE_KEPALA_BAKK => 'Kepala BAKK',
-            self::ROLE_ADMIN_SIAKAD => 'Sistem SIAKAD Terintegrasi',
+            self::ROLE_ADMIN_SIAKAD => 'Admin SIAKAD',
             default => 'SIAKAD',
         };
     }

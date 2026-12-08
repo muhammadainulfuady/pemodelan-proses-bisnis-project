@@ -76,11 +76,12 @@
                         @php
                             $prof = $mhs->mahasiswaProfile;
                             $desc = match($mhs->email) {
-                                'mahasiswa.a@utm.ac.id' => 'Aktif, kuota 0/2, bebas tanggungan (jalur normal)',
-                                'mahasiswa.b@utm.ac.id' => 'Kuota cuti habis 2/2 (uji penolakan otomatis)',
-                                'mahasiswa.c@utm.ac.id' => 'Aktif, ada tanggungan Perpus & Lab (uji loop)',
+                                'mahasiswa.a@utm.ac.id' => 'Aktif, 4 semester, kuota 0/2, bebas tanggungan (jalur normal)',
+                                'mahasiswa.b@utm.ac.id' => 'Kuota cuti habis 2/2 (uji penolakan otomatis kuota)',
+                                'mahasiswa.e@utm.ac.id' => 'Mahasiswa baru (1 semester), uji penolakan otomatis syarat min. 2 semester',
+                                'mahasiswa.c@utm.ac.id' => 'Aktif, ada tanggungan Perpus & Lab (uji upload surat bebas ke Admin SIAKAD)',
                                 'mahasiswa.d@utm.ac.id' => 'Status Cuti, SK TTE terbit (uji Aktif Kembali & KRS)',
-                                default => 'Akun mahasiswa standar (instalasi fresh)',
+                                default => 'Akun mahasiswa standar (4 semester, aktif, memenuhi syarat)',
                             };
                         @endphp
                         <form method="POST" action="{{ route('switch-role', $mhs) }}">
@@ -108,15 +109,15 @@
                 </div>
             </section>
 
-            {{-- Kelompok 2: Pimpinan Akademik (DPA, Kaprodi, Dekan) --}}
+            {{-- Kelompok 2: Pimpinan Akademik Terpadu (DPA, Koorprodi, Dekan) --}}
             <section class="space-y-4">
                 <div>
-                    <h2 class="text-base font-semibold text-slate-900">Pimpinan Akademik (Persetujuan Paralel)</h2>
-                    <p class="text-sm text-slate-500 mt-0.5">Meninjau dan menyetujui atau menolak pengajuan cuti secara paralel.</p>
+                    <h2 class="text-base font-semibold text-slate-900">Pimpinan Akademik (Persetujuan Terpadu: DPA, Koorprodi, Dekan)</h2>
+                    <p class="text-sm text-slate-500 mt-0.5">Persetujuan DPA, Koordinator Prodi, dan Dekan dijadikan 1 tahap verifikasi &amp; persetujuan terpadu.</p>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    @foreach($accounts->whereIn('role', ['dpa', 'kaprodi', 'dekan']) as $pimpinan)
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    @foreach($accounts->whereIn('role', ['pimpinan_akademik', 'dpa', 'kaprodi', 'dekan']) as $pimpinan)
                         <form method="POST" action="{{ route('switch-role', $pimpinan) }}">
                             @csrf
                             <button type="submit" class="w-full h-full text-left bg-white border border-slate-200 hover:border-blue-600 rounded-xl p-5 transition flex flex-col justify-between gap-4 cursor-pointer group">

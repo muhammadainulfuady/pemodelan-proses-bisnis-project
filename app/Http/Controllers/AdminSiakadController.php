@@ -10,6 +10,7 @@ use App\Services\CutiWorkflowService;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class AdminSiakadController extends Controller
@@ -58,7 +59,28 @@ class AdminSiakadController extends Controller
             'aktivitasLogs.actor',
         ]);
 
-        return view('admin.pengajuan-show', compact('pengajuan'));
+        $tanggunganUnits = TanggunganUnit::where('mahasiswa_profile_id', $pengajuan->mahasiswa_profile_id)
+            ->orderBy('status')
+            ->orderBy('unit')
+            ->get();
+
+        return view('admin.pengajuan-show', compact('pengajuan', 'tanggunganUnits'));
+    }
+
+    public function unduhDokumenSyarat(PengajuanCuti $pengajuan, string $jenis)
+    {
+        [$path, $nama, $label] = match ($jenis) {
+            'izin' => [$pengajuan->surat_izin_ortu_path, $pengajuan->surat_izin_ortu_nama, 'Surat Izin Orang Tua'],
+            'ktm' => [$pengajuan->ktm_path, $pengajuan->ktm_nama, 'Kartu Tanda Mahasiswa (KTM)'],
+            'khs' => [$pengajuan->khs_path, $pengajuan->khs_nama, 'Kartu Hasil Studi (KHS)'],
+            default => abort(404),
+        };
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404, "Dokumen {$label} tidak ditemukan.");
+        }
+
+        return Storage::disk('public')->download($path, $nama);
     }
 
     public function toggleMasaCutiSelesai(Request $request, PengajuanCuti $pengajuan): RedirectResponse
@@ -110,15 +132,26 @@ class AdminSiakadController extends Controller
 
     public function tanggunganToggle(Request $request, TanggunganUnit $tanggungan): RedirectResponse
     {
-        $isNowBebas = $tanggungan->status === TanggunganUnit::STATUS_AKTIF;
+        try {
+            $updated = $this->workflow->verifikasiStatusTanggunganOlehAdmin($tanggungan, $request->user());
 
-        $tanggungan->update([
-            'status' => $isNowBebas ? TanggunganUnit::STATUS_BEBAS : TanggunganUnit::STATUS_AKTIF,
-            'diselesaikan_at' => $isNowBebas ? now() : null,
-            'updated_by' => $request->user()->id,
-        ]);
+            $msg = $updated->status === TanggunganUnit::STATUS_BEBAS
+                ? "Surat Bebas Tanggungan {$updated->unitLabel()} berhasil diverifikasi dan status diubah menjadi Bebas. Sistem otomatis mengecek ulang status tanggungan pengajuan cuti mahasiswa."
+                : "Status tanggungan {$updated->unitLabel()} dikembalikan menjadi Aktif.";
 
-        return back()->with('success', "Status tanggungan {$tanggungan->unitLabel()} diperbarui menjadi " . ($isNowBebas ? 'Bebas' : 'Aktif') . '.');
+            return back()->with('success', $msg);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function unduhSuratBebasTanggungan(TanggunganUnit $tanggungan)
+    {
+        if (!$tanggungan->surat_bebas_path || !Storage::disk('public')->exists($tanggungan->surat_bebas_path)) {
+            abort(404, 'Dokumen Surat Bebas Tanggungan belum diunggah mahasiswa.');
+        }
+
+        return Storage::disk('public')->download($tanggungan->surat_bebas_path, $tanggungan->surat_bebas_nama);
     }
 
     public function mahasiswaIndex(): View
@@ -134,6 +167,7 @@ class AdminSiakadController extends Controller
     {
         $validated = $request->validate([
             'status_akademik' => ['required', 'in:Aktif,Cuti,Nonaktif'],
+            'semester_studi_tempuh' => ['required', 'integer', 'min:1', 'max:14'],
             'total_cuti_diambil' => ['required', 'integer', 'min:0', 'max:4'],
             'max_kuota_cuti' => ['required', 'integer', 'min:1', 'max:4'],
             'nominal_ukt' => ['required', 'integer', 'min:0'],
@@ -141,6 +175,7 @@ class AdminSiakadController extends Controller
 
         $profile->update([
             'status_akademik' => $validated['status_akademik'],
+            'semester_studi_tempuh' => $validated['semester_studi_tempuh'],
             'total_cuti_diambil' => $validated['total_cuti_diambil'],
             'max_kuota_cuti' => $validated['max_kuota_cuti'],
             'nominal_ukt' => $validated['nominal_ukt'],

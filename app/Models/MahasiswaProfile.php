@@ -17,6 +17,7 @@ class MahasiswaProfile extends Model
         'prodi',
         'fakultas',
         'angkatan',
+        'semester_studi_tempuh',
         'semester_berjalan',
         'status_akademik',
         'total_cuti_diambil',

@@ -46,8 +46,8 @@
     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
             <div>
-                <h2 class="text-sm font-semibold text-slate-900">Daftar Status Tanggungan Unit Mahasiswa</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Ubah status menjadi Bebas agar pengecekan ulang mahasiswa lolos otomatis.</p>
+                <h2 class="text-sm font-semibold text-slate-900">Verifikasi Surat Bebas Tanggungan &amp; Ubah Status (Admin SIAKAD)</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Mahasiswa wajib mengunggah Surat Bebas Tanggungan (PDF) terlebih dahulu sebelum Admin SIAKAD mengubah status menjadi Bebas.</p>
             </div>
             <span class="text-xs text-slate-500">{{ $tanggunganList->count() }} data</span>
         </div>
@@ -57,11 +57,11 @@
                 <thead class="bg-slate-50 text-xs text-slate-500">
                     <tr>
                         <th class="px-6 py-3.5 text-left font-medium">Mahasiswa</th>
-                        <th class="px-6 py-3.5 text-left font-medium">Unit</th>
-                        <th class="px-6 py-3.5 text-left font-medium">Deskripsi</th>
+                        <th class="px-6 py-3.5 text-left font-medium">Unit &amp; Deskripsi</th>
                         <th class="px-6 py-3.5 text-right font-medium">Nominal</th>
+                        <th class="px-6 py-3.5 text-left font-medium">Surat Bebas (Mahasiswa)</th>
                         <th class="px-6 py-3.5 text-left font-medium">Status</th>
-                        <th class="px-6 py-3.5 text-right font-medium">Aksi</th>
+                        <th class="px-6 py-3.5 text-right font-medium">Aksi Admin SIAKAD</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
@@ -71,22 +71,42 @@
                                 <div class="font-medium text-slate-900">{{ $t->mahasiswaProfile->user->name }}</div>
                                 <div class="text-xs text-slate-500 mt-0.5">{{ $t->mahasiswaProfile->nim }}</div>
                             </td>
-                            <td class="px-6 py-4 font-medium text-slate-800">{{ $t->unitLabel() }}</td>
-                            <td class="px-6 py-4 text-slate-600 text-xs">{{ $t->deskripsi }}</td>
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-slate-800">{{ $t->unitLabel() }}</div>
+                                <div class="text-slate-600 text-xs mt-0.5">{{ $t->deskripsi }}</div>
+                            </td>
                             <td class="px-6 py-4 text-right font-medium text-slate-900">Rp {{ number_format($t->nominal, 0, ',', '.') }}</td>
+                            <td class="px-6 py-4">
+                                @if($t->sudahUnggahSurat())
+                                    <a href="{{ route('admin.tanggungan.unduh-surat', $t) }}"
+                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs font-medium text-blue-700">
+                                        <x-icon name="download" class="w-3.5 h-3.5" />
+                                        <span>Unduh Surat PDF</span>
+                                    </a>
+                                    <div class="text-[11px] text-slate-400 mt-1 truncate max-w-[180px]">{{ $t->surat_bebas_nama }}</div>
+                                @else
+                                    <span class="inline-flex px-2.5 py-1 rounded-md bg-slate-100 text-slate-500 text-xs">Belum diunggah</span>
+                                @endif
+                            </td>
                             <td class="px-6 py-4">
                                 <span class="inline-flex px-2.5 py-1 rounded-md text-xs font-medium {{ $t->status === 'bebas' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800' }}">
                                     {{ $t->status === 'bebas' ? 'Bebas' : 'Aktif' }}
                                 </span>
                             </td>
                             <td class="px-6 py-4 text-right">
-                                <form method="POST" action="{{ route('admin.tanggungan.toggle', $t) }}">
-                                    @csrf
-                                    @method('PATCH')
-                                    <button type="submit" class="px-3.5 py-2 rounded-lg border text-xs font-medium cursor-pointer {{ $t->status === 'aktif' ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
-                                        {{ $t->status === 'aktif' ? 'Tandai Bebas' : 'Aktifkan Kembali' }}
-                                    </button>
-                                </form>
+                                @if($t->status === 'aktif' && !$t->sudahUnggahSurat())
+                                    <span class="inline-flex px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 text-xs font-medium">
+                                        Menunggu Upload Surat
+                                    </span>
+                                @else
+                                    <form method="POST" action="{{ route('admin.tanggungan.toggle', $t) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <button type="submit" class="px-3.5 py-2 rounded-lg border text-xs font-medium cursor-pointer {{ $t->status === 'aktif' ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50' }}">
+                                            {{ $t->status === 'aktif' ? 'Verifikasi & Ubah Bebas' : 'Aktifkan Kembali' }}
+                                        </button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty

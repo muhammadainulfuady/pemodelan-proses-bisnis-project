@@ -22,6 +22,9 @@ class TanggunganUnit extends Model
         'deskripsi',
         'nominal',
         'status',
+        'surat_bebas_path',
+        'surat_bebas_nama',
+        'surat_diunggah_at',
         'diselesaikan_at',
         'updated_by',
     ];
@@ -29,8 +32,14 @@ class TanggunganUnit extends Model
     protected function casts(): array
     {
         return [
+            'surat_diunggah_at' => 'datetime',
             'diselesaikan_at' => 'datetime',
         ];
+    }
+
+    public function sudahUnggahSurat(): bool
+    {
+        return !empty($this->surat_bebas_path);
     }
 
     public function mahasiswaProfile(): BelongsTo

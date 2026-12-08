@@ -29,8 +29,13 @@ class PengajuanCuti extends Model
         'alasan_cuti',
         'surat_izin_ortu_path',
         'surat_izin_ortu_nama',
+        'ktm_path',
+        'ktm_nama',
+        'khs_path',
+        'khs_nama',
         'status',
         'validasi_aktif_lolos',
+        'validasi_semester_lolos',
         'validasi_kuota_lolos',
         'cek_perpus_bebas',
         'cek_lab_bebas',
@@ -44,6 +49,7 @@ class PengajuanCuti extends Model
     {
         return [
             'validasi_aktif_lolos' => 'boolean',
+            'validasi_semester_lolos' => 'boolean',
             'validasi_kuota_lolos' => 'boolean',
             'cek_perpus_bebas' => 'boolean',
             'cek_lab_bebas' => 'boolean',

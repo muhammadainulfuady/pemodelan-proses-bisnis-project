@@ -12,6 +12,7 @@ class PengajuanCutiPolicy
         return match ($user->role) {
             User::ROLE_ADMIN_SIAKAD, User::ROLE_KEPALA_BAKK => true,
             User::ROLE_MAHASISWA => $pengajuan->mahasiswaProfile->user_id === $user->id,
+            User::ROLE_PIMPINAN => $pengajuan->mahasiswaProfile->fakultas === $user->fakultas,
             User::ROLE_DPA => $pengajuan->mahasiswaProfile->dpa_id === $user->id,
             User::ROLE_KAPRODI => $pengajuan->mahasiswaProfile->prodi === $user->prodi,
             User::ROLE_DEKAN => $pengajuan->mahasiswaProfile->fakultas === $user->fakultas,
@@ -26,6 +27,7 @@ class PengajuanCutiPolicy
         }
 
         return match ($user->role) {
+            User::ROLE_PIMPINAN => $pengajuan->mahasiswaProfile->fakultas === $user->fakultas,
             User::ROLE_DPA => $pengajuan->mahasiswaProfile->dpa_id === $user->id,
             User::ROLE_KAPRODI => $pengajuan->mahasiswaProfile->prodi === $user->prodi,
             User::ROLE_DEKAN => $pengajuan->mahasiswaProfile->fakultas === $user->fakultas,

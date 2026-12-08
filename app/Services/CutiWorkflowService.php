@@ -23,17 +23,24 @@ class CutiWorkflowService
 {
     public const LANE_MAHASISWA = 'Mahasiswa';
     public const LANE_SIAKAD = 'Sistem SIAKAD Terintegrasi';
-    public const LANE_PIMPINAN = 'Pimpinan Akademik (DPA, Kaprodi, Dekan)';
+    public const LANE_ADMIN = 'Admin SIAKAD';
+    public const LANE_PIMPINAN = 'Pimpinan Akademik (DPA, Koorprodi, Dekan)';
     public const LANE_BANK = 'Bank Mitra (Payment Gateway)';
     public const LANE_BAKK = 'Kepala BAKK';
+
+    public const MIN_SEMESTER_STUDI = 2;
 
     public function __construct(private readonly QrCodeService $qrCodeService) {}
 
     /**
-     * Tahap 1: Validasi Kelayakan Otomatis (Real-time) - 2 cabang paralel dari Basis Data SIAKAD.
+     * Tahap 1: Validasi Kelayakan Otomatis (Real-time) - 3 cabang paralel dari Basis Data SIAKAD:
+     * 1. Status Aktif Semester Berjalan
+     * 2. Masa Studi Minimal (Min. 2 Semester)
+     * 3. Kuota Maksimal Riwayat Cuti
      *
      * @return array{
      *     aktif_lolos: bool,
+     *     semester_lolos: bool,
      *     kuota_lolos: bool,
      *     ada_pengajuan_berjalan: bool,
      *     eligible: bool,
@@ -44,6 +51,8 @@ class CutiWorkflowService
     public function cekKelayakanAwal(MahasiswaProfile $profile): array
     {
         $aktifLolos = $profile->status_akademik === 'Aktif';
+        $semesterTempuh = (int) ($profile->semester_studi_tempuh ?? 4);
+        $semesterLolos = $semesterTempuh >= self::MIN_SEMESTER_STUDI;
         $kuotaLolos = $profile->total_cuti_diambil < $profile->max_kuota_cuti;
         $adaBerjalan = $profile->pengajuanCutis()
             ->whereNotIn('status', [
@@ -57,6 +66,9 @@ class CutiWorkflowService
         if (!$aktifLolos) {
             $alasan[] = "Status akademik semester berjalan adalah '{$profile->status_akademik}' (wajib berstatus 'Aktif').";
         }
+        if (!$semesterLolos) {
+            $alasan[] = "Masa studi yang telah ditempuh baru {$semesterTempuh} semester (syarat pengajuan cuti UTM minimal telah menempuh " . self::MIN_SEMESTER_STUDI . ' semester).';
+        }
         if (!$kuotaLolos) {
             $alasan[] = "Riwayat cuti telah mencapai batas maksimal ({$profile->total_cuti_diambil} dari {$profile->max_kuota_cuti} semester).";
         }
@@ -66,17 +78,18 @@ class CutiWorkflowService
 
         return [
             'aktif_lolos' => $aktifLolos,
+            'semester_lolos' => $semesterLolos,
             'kuota_lolos' => $kuotaLolos,
             'ada_pengajuan_berjalan' => $adaBerjalan,
-            'eligible' => $aktifLolos && $kuotaLolos && !$adaBerjalan,
+            'eligible' => $aktifLolos && $semesterLolos && $kuotaLolos && !$adaBerjalan,
             'sisa_kuota' => $profile->sisaKuotaCuti(),
             'alasan' => $alasan,
         ];
     }
 
     /**
-     * Tahap 2: Pengajuan Online & Unggah Dokumen Izin Orang Tua (PDF)
-     * -> otomatis membuat 3 record Persetujuan Digital Paralel (DPA, Kaprodi, Dekan).
+     * Tahap 2: Pengajuan Online & Unggah Dokumen Syarat Cuti (Surat Izin Ortu, KTM, KHS)
+     * -> otomatis membuat 1 record Persetujuan Digital Terpadu (DPA, Koorprodi, Dekan).
      */
     public function ajukanCuti(
         MahasiswaProfile $profile,
@@ -84,7 +97,11 @@ class CutiWorkflowService
         int $jumlahSemester,
         string $alasanCuti,
         string $suratIzinPath,
-        string $suratIzinNama
+        string $suratIzinNama,
+        ?string $ktmPath = null,
+        ?string $ktmNama = null,
+        ?string $khsPath = null,
+        ?string $khsNama = null
     ): PengajuanCuti {
         $kelayakan = $this->cekKelayakanAwal($profile);
         if (!$kelayakan['eligible']) {
@@ -95,7 +112,7 @@ class CutiWorkflowService
             throw new DomainException("Jumlah semester cuti ({$jumlahSemester}) melebihi sisa kuota cuti Anda ({$profile->sisaKuotaCuti()} semester).");
         }
 
-        return DB::transaction(function () use ($profile, $semesterTarget, $jumlahSemester, $alasanCuti, $suratIzinPath, $suratIzinNama) {
+        return DB::transaction(function () use ($profile, $semesterTarget, $jumlahSemester, $alasanCuti, $suratIzinPath, $suratIzinNama, $ktmPath, $ktmNama, $khsPath, $khsNama) {
             $kode = $this->generateKodePengajuan();
 
             $pengajuan = PengajuanCuti::create([
@@ -106,45 +123,51 @@ class CutiWorkflowService
                 'alasan_cuti' => $alasanCuti,
                 'surat_izin_ortu_path' => $suratIzinPath,
                 'surat_izin_ortu_nama' => $suratIzinNama,
+                'ktm_path' => $ktmPath,
+                'ktm_nama' => $ktmNama,
+                'khs_path' => $khsPath,
+                'khs_nama' => $khsNama,
                 'status' => PengajuanCuti::STATUS_MENUNGGU_AKADEMIK,
                 'validasi_aktif_lolos' => true,
+                'validasi_semester_lolos' => true,
                 'validasi_kuota_lolos' => true,
             ]);
 
-            // Buat 3 baris persetujuan paralel: DPA, Kaprodi, Dekan
-            foreach (['dpa', 'kaprodi', 'dekan'] as $rolePenyetuju) {
-                PersetujuanAkademik::create([
-                    'pengajuan_cuti_id' => $pengajuan->id,
-                    'role_penyetuju' => $rolePenyetuju,
-                    'status' => PersetujuanAkademik::STATUS_MENUNGGU,
-                ]);
-            }
+            // Buat 1 baris persetujuan terpadu: Pimpinan Akademik (DPA, Koorprodi, Dekan)
+            PersetujuanAkademik::create([
+                'pengajuan_cuti_id' => $pengajuan->id,
+                'role_penyetuju' => PersetujuanAkademik::ROLE_TERPADU,
+                'status' => PersetujuanAkademik::STATUS_MENUNGGU,
+            ]);
 
             $userMhs = $profile->user;
+            $dokumenLog = collect([$suratIzinNama, $ktmNama, $khsNama])->filter()->implode(', ');
             $this->log($pengajuan, self::LANE_MAHASISWA, 'StartEvent', 'Kebutuhan Cuti Kuliah Muncul', "Mahasiswa {$userMhs->name} ({$profile->nim}) mengakses menu cuti Portal SIAKAD UTM.", null, $userMhs->id);
-            $this->log($pengajuan, self::LANE_SIAKAD, 'ParallelGateway', 'Validasi Status Aktif & Kuota Maksimal Riwayat Cuti', "Status akademik Aktif; riwayat cuti {$profile->total_cuti_diambil}/{$profile->max_kuota_cuti} semester.", 'Memenuhi');
-            $this->log($pengajuan, self::LANE_MAHASISWA, 'Task', 'Mengisi Formulir Cuti Online & Mengunggah Surat Izin Orang Tua', "Semester target: {$semesterTarget} ({$jumlahSemester} semester). Dokumen: {$suratIzinNama}.", null, $userMhs->id);
-            $this->log($pengajuan, self::LANE_PIMPINAN, 'ParallelGateway', 'Distribusi Persetujuan Digital Paralel (DPA, Kaprodi, Dekan)', 'Pengajuan dikirim secara bersamaan kepada DPA, Kaprodi, dan Dekan.');
+            $this->log($pengajuan, self::LANE_SIAKAD, 'ParallelGateway', 'Validasi Status Aktif, Masa Studi Min. 2 Semester, & Kuota Riwayat Cuti', "Status Aktif; masa studi {$profile->semester_studi_tempuh} semester (min. 2); riwayat cuti {$profile->total_cuti_diambil}/{$profile->max_kuota_cuti} semester.", 'Memenuhi');
+            $this->log($pengajuan, self::LANE_MAHASISWA, 'Task', 'Mengunggah Syarat Cuti (Surat Izin Ortu, KTM, KHS)', "Semester target: {$semesterTarget} ({$jumlahSemester} semester). Berkas: {$dokumenLog}.", null, $userMhs->id);
+            $this->log($pengajuan, self::LANE_PIMPINAN, 'Task', 'Menunggu Persetujuan Terpadu (DPA, Koorprodi, Dekan)', 'Pengajuan diteruskan ke Pimpinan Akademik (DPA, Koorprodi, Dekan) dalam satu persetujuan terpadu.');
 
-            // Notifikasi ke DPA, Kaprodi, Dekan
-            if ($profile->dpa) {
-                $this->notify($profile->dpa, $pengajuan, 'Persetujuan Cuti Menunggu (DPA)', "Pengajuan {$kode} dari {$userMhs->name} ({$profile->nim}) menunggu persetujuan DPA.", 'info');
-            }
-            User::where('role', User::ROLE_KAPRODI)->where('prodi', $profile->prodi)->get()->each(function (User $u) use ($pengajuan, $kode, $userMhs, $profile) {
-                $this->notify($u, $pengajuan, 'Persetujuan Cuti Menunggu (Kaprodi)', "Pengajuan {$kode} dari {$userMhs->name} ({$profile->nim}) menunggu persetujuan Kaprodi.", 'info');
-            });
-            User::where('role', User::ROLE_DEKAN)->where('fakultas', $profile->fakultas)->get()->each(function (User $u) use ($pengajuan, $kode, $userMhs, $profile) {
-                $this->notify($u, $pengajuan, 'Persetujuan Cuti Menunggu (Dekan)', "Pengajuan {$kode} dari {$userMhs->name} ({$profile->nim}) menunggu persetujuan Dekan.", 'info');
-            });
+            // Notifikasi ke Pimpinan Akademik
+            User::whereIn('role', [User::ROLE_PIMPINAN, User::ROLE_DPA, User::ROLE_KAPRODI, User::ROLE_DEKAN])
+                ->where(function ($q) use ($profile) {
+                    $q->where('fakultas', $profile->fakultas)
+                      ->orWhere('prodi', $profile->prodi)
+                      ->orWhere('id', $profile->dpa_id);
+                })
+                ->get()
+                ->unique('id')
+                ->each(function (User $u) use ($pengajuan, $kode, $userMhs, $profile) {
+                    $this->notify($u, $pengajuan, 'Persetujuan Cuti Menunggu (DPA, Koorprodi, Dekan)', "Pengajuan {$kode} dari {$userMhs->name} ({$profile->nim}) menunggu persetujuan terpadu pimpinan akademik.", 'info');
+                });
 
             return $pengajuan->fresh(['persetujuanAkademiks']);
         });
     }
 
     /**
-     * Tahap 3: Persetujuan Digital Paralel (DPA, Kaprodi, Dekan).
-     * - Jika salah satu menolak -> status 'ditolak_fakultas' + notifikasi penolakan.
-     * - Jika ketiganya menyetujui -> otomatis lanjut ke pengecekan bebas tanggungan 3 unit.
+     * Tahap 3: Persetujuan Digital Terpadu (DPA, Koorprodi, Dekan dijadikan 1 persetujuan).
+     * - Jika ditolak -> status 'ditolak_fakultas' + notifikasi penolakan.
+     * - Jika disetujui -> langsung otomatis lanjut ke pengecekan bebas tanggungan 3 unit.
      */
     public function prosesPersetujuanAkademik(
         PengajuanCuti $pengajuan,
@@ -156,7 +179,7 @@ class CutiWorkflowService
             throw new DomainException('Pengajuan tidak berada pada tahap persetujuan pimpinan akademik.');
         }
 
-        if (!in_array($pimpinan->role, [User::ROLE_DPA, User::ROLE_KAPRODI, User::ROLE_DEKAN], true)) {
+        if (!$pimpinan->isPimpinanAkademik()) {
             throw new DomainException('Peran pengguna tidak berwenang melakukan persetujuan akademik.');
         }
 
@@ -170,12 +193,11 @@ class CutiWorkflowService
 
         return DB::transaction(function () use ($pengajuan, $pimpinan, $keputusan, $catatan) {
             $persetujuan = $pengajuan->persetujuanAkademiks()
-                ->where('role_penyetuju', $pimpinan->role)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($persetujuan->status !== PersetujuanAkademik::STATUS_MENUNGGU) {
-                throw new DomainException("Persetujuan untuk peran {$persetujuan->roleLabel()} telah diputuskan sebelumnya.");
+                throw new DomainException('Persetujuan Pimpinan Akademik (DPA, Koorprodi, Dekan) telah diputuskan sebelumnya.');
             }
 
             $persetujuan->update([
@@ -185,18 +207,12 @@ class CutiWorkflowService
                 'diputuskan_at' => now(),
             ]);
 
-            $namaAktivitas = match ($pimpinan->role) {
-                User::ROLE_DPA => 'Menyetujui Cuti secara Digital (DPA)',
-                User::ROLE_KAPRODI => 'Menyetujui Cuti secara Digital (Kaprodi)',
-                User::ROLE_DEKAN => 'Menyetujui Cuti secara Digital (Dekan)',
-            };
-
             $this->log(
                 $pengajuan,
                 self::LANE_PIMPINAN,
                 'Task',
-                $namaAktivitas,
-                $catatan ?: ($keputusan === PersetujuanAkademik::STATUS_DISETUJUI ? 'Disetujui secara digital.' : 'Ditolak oleh pimpinan akademik.'),
+                'Memverifikasi & Menyetujui Cuti (DPA, Koorprodi, Dekan)',
+                $catatan ?: ($keputusan === PersetujuanAkademik::STATUS_DISETUJUI ? 'Disetujui secara digital terpadu (DPA, Koorprodi, Dekan).' : 'Ditolak oleh pimpinan akademik.'),
                 $keputusan === PersetujuanAkademik::STATUS_DISETUJUI ? 'Disetujui' : 'Ditolak',
                 $pimpinan->id
             );
@@ -204,7 +220,7 @@ class CutiWorkflowService
             $userMhs = $pengajuan->mahasiswaProfile->user;
 
             if ($keputusan === PersetujuanAkademik::STATUS_DITOLAK) {
-                $alasan = "Ditolak oleh {$persetujuan->roleLabel()} ({$pimpinan->name})" . ($catatan ? ": {$catatan}" : '.');
+                $alasan = "Ditolak oleh Pimpinan Akademik ({$pimpinan->name})" . ($catatan ? ": {$catatan}" : '.');
                 $pengajuan->update([
                     'status' => PengajuanCuti::STATUS_DITOLAK_FAKULTAS,
                     'alasan_penolakan' => $alasan,
@@ -219,18 +235,10 @@ class CutiWorkflowService
                 return $pengajuan->fresh(['persetujuanAkademiks']);
             }
 
-            // Cek apakah ketiga persetujuan (DPA, Kaprodi, Dekan) sudah disetujui
-            $semuaDisetujui = $pengajuan->persetujuanAkademiks()
-                ->where('status', PersetujuanAkademik::STATUS_DISETUJUI)
-                ->count() === 3;
+            // Persetujuan terpadu disetujui -> langsung lanjut pengecekan bebas tanggungan
+            $this->log($pengajuan, self::LANE_PIMPINAN, 'ExclusiveGateway', 'Disetujui Fakultas?', 'Persetujuan terpadu Pimpinan Akademik (DPA, Koorprodi, Dekan) telah disetujui.', 'Ya', $pimpinan->id);
 
-            if ($semuaDisetujui) {
-                $this->log($pengajuan, self::LANE_PIMPINAN, 'ExclusiveGateway', 'Disetujui Fakultas?', 'Seluruh pimpinan akademik (DPA, Kaprodi, Dekan) menyetujui pengajuan cuti.', 'Ya');
-
-                return $this->periksaBebasTanggungan($pengajuan, $pimpinan);
-            }
-
-            return $pengajuan->fresh(['persetujuanAkademiks']);
+            return $this->periksaBebasTanggungan($pengajuan, $pimpinan);
         });
     }
 
@@ -277,13 +285,13 @@ class CutiWorkflowService
                     !$fakultasBebas ? 'Fakultas' : null,
                 ])->filter()->implode(', ');
 
-                $this->log($pengajuan, self::LANE_SIAKAD, 'ExclusiveGateway', 'Ada Tanggungan?', "Masih terdapat tanggungan aktif pada: {$unitList}. Menunggu mahasiswa menyelesaikan tanggungan.", 'Ya');
+                $this->log($pengajuan, self::LANE_SIAKAD, 'ExclusiveGateway', 'Ada Tanggungan?', "Masih terdapat tanggungan aktif pada: {$unitList}. Mahasiswa wajib mengunggah Surat Bebas Tanggungan untuk diverifikasi Admin SIAKAD.", 'Ya');
 
                 $this->notify(
                     $profile->user,
                     $pengajuan,
-                    'Tanggungan Unit Perlu Diselesaikan',
-                    "Pengecekan ke-{$iterasi} menemukan tanggungan aktif pada: {$unitList}. Selesaikan tanggungan tersebut lalu tekan tombol Cek Ulang Tanggungan.",
+                    'Tanggungan Unit Perlu Diselesaikan & Unggah Surat',
+                    "Pengecekan ke-{$iterasi} menemukan tanggungan aktif pada: {$unitList}. Silakan selesaikan tanggungan pada unit terkait dan unggah Surat Bebas Tanggungan (PDF) agar statusnya diubah oleh Admin SIAKAD.",
                     'peringatan'
                 );
 
@@ -321,6 +329,106 @@ class CutiWorkflowService
             );
 
             return $pengajuan->fresh(['tagihanVaCuti']);
+        });
+    }
+
+    /**
+     * Tahap 4b (Revisi 4): Mahasiswa mengunggah Surat Bebas Tanggungan (PDF)
+     * untuk diverifikasi dan diubah statusnya oleh Admin SIAKAD.
+     */
+    public function unggahSuratBebasTanggungan(
+        PengajuanCuti $pengajuan,
+        TanggunganUnit $tanggungan,
+        string $suratPath,
+        string $suratNama,
+        User $mahasiswa
+    ): TanggunganUnit {
+        if ($pengajuan->mahasiswa_profile_id !== $tanggungan->mahasiswa_profile_id) {
+            throw new DomainException('Data tanggungan tidak sesuai dengan profil mahasiswa pengajuan ini.');
+        }
+
+        if ($tanggungan->status !== TanggunganUnit::STATUS_AKTIF) {
+            throw new DomainException("Tanggungan unit {$tanggungan->unitLabel()} sudah berstatus bebas.");
+        }
+
+        return DB::transaction(function () use ($pengajuan, $tanggungan, $suratPath, $suratNama, $mahasiswa) {
+            if ($tanggungan->surat_bebas_path && Storage::disk('public')->exists($tanggungan->surat_bebas_path)) {
+                Storage::disk('public')->delete($tanggungan->surat_bebas_path);
+            }
+
+            $tanggungan->update([
+                'surat_bebas_path' => $suratPath,
+                'surat_bebas_nama' => $suratNama,
+                'surat_diunggah_at' => now(),
+            ]);
+
+            $this->log(
+                $pengajuan,
+                self::LANE_MAHASISWA,
+                'Task',
+                'Mengunggah Surat Bebas Tanggungan',
+                "Mahasiswa mengunggah Surat Bebas Tanggungan unit {$tanggungan->unitLabel()} ({$suratNama}) untuk diubah statusnya oleh Admin SIAKAD.",
+                'Menunggu Verifikasi',
+                $mahasiswa->id
+            );
+
+            $profile = $pengajuan->mahasiswaProfile;
+            User::where('role', User::ROLE_ADMIN_SIAKAD)->get()->each(function (User $admin) use ($pengajuan, $tanggungan, $mahasiswa, $profile, $suratNama) {
+                $this->notify(
+                    $admin,
+                    $pengajuan,
+                    "Surat Bebas Tanggungan Diunggah ({$tanggungan->unitLabel()})",
+                    "Mahasiswa {$mahasiswa->name} ({$profile->nim}) telah mengunggah surat bebas tanggungan {$tanggungan->unitLabel()} ({$suratNama}). Silakan verifikasi dan ubah status tanggungan.",
+                    'info'
+                );
+            });
+
+            return $tanggungan->fresh();
+        });
+    }
+
+    /**
+     * Tahap 4c (Revisi 4): Admin SIAKAD memverifikasi surat bebas tanggungan yang diunggah mahasiswa
+     * dan mengubah status tanggungan menjadi Bebas (lalu otomatis mengecek ulang bebas tanggungan).
+     */
+    public function verifikasiStatusTanggunganOlehAdmin(TanggunganUnit $tanggungan, User $admin): TanggunganUnit
+    {
+        return DB::transaction(function () use ($tanggungan, $admin) {
+            $isNowBebas = $tanggungan->status === TanggunganUnit::STATUS_AKTIF;
+
+            if ($isNowBebas && !$tanggungan->sudahUnggahSurat()) {
+                throw new DomainException("Status tidak dapat diubah menjadi Bebas karena mahasiswa belum mengunggah Surat Bebas Tanggungan untuk unit {$tanggungan->unitLabel()}.");
+            }
+
+            $tanggungan->update([
+                'status' => $isNowBebas ? TanggunganUnit::STATUS_BEBAS : TanggunganUnit::STATUS_AKTIF,
+                'diselesaikan_at' => $isNowBebas ? now() : null,
+                'updated_by' => $admin->id,
+            ]);
+
+            if ($isNowBebas) {
+                $pengajuanAktif = PengajuanCuti::where('mahasiswa_profile_id', $tanggungan->mahasiswa_profile_id)
+                    ->where('status', PengajuanCuti::STATUS_MENUNGGU_TANGGUNGAN)
+                    ->latest()
+                    ->first();
+
+                if ($pengajuanAktif) {
+                    $this->log(
+                        $pengajuanAktif,
+                        self::LANE_ADMIN,
+                        'Task',
+                        'Memverifikasi Surat & Mengubah Status Tanggungan di SIAKAD',
+                        "Admin SIAKAD memverifikasi surat ({$tanggungan->surat_bebas_nama}) dan mengubah status tanggungan {$tanggungan->unitLabel()} menjadi Bebas.",
+                        'Bebas',
+                        $admin->id
+                    );
+
+                    // Otomatis loop kembali ke pengecekan bebas tanggungan SIAKAD
+                    $this->periksaBebasTanggungan($pengajuanAktif, $admin);
+                }
+            }
+
+            return $tanggungan->fresh();
         });
     }
 
@@ -472,9 +580,9 @@ class CutiWorkflowService
 
             $this->notify($profile->user, $pengajuan, 'Surat Cuti Resmi (PDF + TTE) Terbit', "Surat Cuti nomor {$arsip->nomor_surat} telah disahkan Kepala BAKK dan dapat diunduh melalui Portal SIAKAD.", 'sukses');
 
-            // Tembusan notifikasi ke Dekan & Kaprodi
+            // Tembusan notifikasi ke Pimpinan Akademik Fakultas & Prodi
             User::where(function ($q) use ($profile) {
-                $q->where(fn ($q2) => $q2->where('role', User::ROLE_DEKAN)->where('fakultas', $profile->fakultas))
+                $q->where(fn ($q2) => $q2->whereIn('role', [User::ROLE_PIMPINAN, User::ROLE_DEKAN])->where('fakultas', $profile->fakultas))
                   ->orWhere(fn ($q2) => $q2->where('role', User::ROLE_KAPRODI)->where('prodi', $profile->prodi));
             })->get()->each(function (User $u) use ($pengajuan, $arsip, $profile) {
                 $this->notify($u, $pengajuan, 'Tembusan Digital Surat Cuti Resmi', "Tembusan Surat Cuti {$arsip->nomor_surat} atas nama {$profile->user->name} ({$profile->nim}) telah diterbitkan BAKK.", 'info');

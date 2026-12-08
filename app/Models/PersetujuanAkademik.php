@@ -9,6 +9,8 @@ class PersetujuanAkademik extends Model
 {
     protected $table = 'persetujuan_akademiks';
 
+    public const ROLE_TERPADU = 'pimpinan_akademik';
+
     public const STATUS_MENUNGGU = 'menunggu';
     public const STATUS_DISETUJUI = 'disetujui';
     public const STATUS_DITOLAK = 'ditolak';
@@ -42,8 +44,9 @@ class PersetujuanAkademik extends Model
     public function roleLabel(): string
     {
         return match ($this->role_penyetuju) {
+            'pimpinan_akademik' => 'Pimpinan Akademik (DPA, Koorprodi, Dekan)',
             'dpa' => 'Dosen Pembimbing Akademik (DPA)',
-            'kaprodi' => 'Ketua Program Studi (Kaprodi)',
+            'kaprodi' => 'Koordinator Program Studi (Koorprodi)',
             'dekan' => 'Dekan Fakultas',
             default => strtoupper($this->role_penyetuju),
         };

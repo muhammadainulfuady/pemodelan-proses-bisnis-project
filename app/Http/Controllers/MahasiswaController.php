@@ -58,6 +58,17 @@ class MahasiswaController extends Controller
         return view('mahasiswa.pengajuan-create', compact('profile', 'kelayakan'));
     }
 
+    public function unduhTemplateSuratIzin(): Response
+    {
+        $user = Auth::user();
+        $profile = $user->mahasiswaProfile()->firstOrFail();
+
+        $pdf = Pdf::loadView('pdf.template-surat-izin', compact('user', 'profile'))
+            ->setPaper('a4', 'portrait');
+
+        return $pdf->download("Template_Surat_Izin_Orang_Tua_UTM_{$profile->nim}.pdf");
+    }
+
     public function storePengajuan(Request $request): RedirectResponse
     {
         $profile = $request->user()->mahasiswaProfile()->firstOrFail();
@@ -76,16 +87,31 @@ class MahasiswaController extends Controller
             'jumlah_semester' => ['required', 'integer', 'min:1', "max:{$maxSemester}"],
             'alasan_cuti' => ['required', 'string', 'min:15', 'max:2000'],
             'surat_izin_ortu' => ['required', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:2048'],
+            'ktm' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+            'khs' => ['required', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:2048'],
         ], [
-            'surat_izin_ortu.required' => 'Dokumen Izin Orang Tua (PDF) wajib diunggah.',
-            'surat_izin_ortu.mimes' => 'Dokumen Izin Orang Tua harus berformat PDF.',
-            'surat_izin_ortu.mimetypes' => 'Tipe MIME file harus application/pdf.',
-            'surat_izin_ortu.max' => 'Ukuran file PDF maksimal 2 MB.',
+            'surat_izin_ortu.required' => 'Dokumen Surat Izin Orang Tua (PDF) wajib diunggah.',
+            'surat_izin_ortu.mimes' => 'Dokumen Surat Izin Orang Tua harus berformat PDF.',
+            'surat_izin_ortu.mimetypes' => 'Tipe MIME Surat Izin Orang Tua harus application/pdf.',
+            'surat_izin_ortu.max' => 'Ukuran file Surat Izin Orang Tua maksimal 2 MB.',
+            'ktm.required' => 'Dokumen Kartu Tanda Mahasiswa (KTM) wajib diunggah.',
+            'ktm.mimes' => 'Dokumen KTM harus berformat PDF, JPG, atau PNG.',
+            'ktm.max' => 'Ukuran file KTM maksimal 2 MB.',
+            'khs.required' => 'Dokumen Kartu Hasil Studi (KHS) wajib diunggah.',
+            'khs.mimes' => 'Dokumen KHS harus berformat PDF.',
+            'khs.mimetypes' => 'Tipe MIME KHS harus application/pdf.',
+            'khs.max' => 'Ukuran file KHS maksimal 2 MB.',
             'jumlah_semester.max' => "Jumlah semester tidak boleh melebihi sisa kuota cuti Anda ({$maxSemester} semester).",
         ]);
 
-        $file = $request->file('surat_izin_ortu');
-        $path = $file->store('surat_izin_ortu', 'public');
+        $fileIzin = $request->file('surat_izin_ortu');
+        $pathIzin = $fileIzin->store('surat_izin_ortu', 'public');
+
+        $fileKtm = $request->file('ktm');
+        $pathKtm = $fileKtm->store('dokumen_ktm', 'public');
+
+        $fileKhs = $request->file('khs');
+        $pathKhs = $fileKhs->store('dokumen_khs', 'public');
 
         try {
             $pengajuan = $this->workflow->ajukanCuti(
@@ -93,15 +119,19 @@ class MahasiswaController extends Controller
                 $validated['semester_target'],
                 (int) $validated['jumlah_semester'],
                 $validated['alasan_cuti'],
-                $path,
-                $file->getClientOriginalName()
+                $pathIzin,
+                $fileIzin->getClientOriginalName(),
+                $pathKtm,
+                $fileKtm->getClientOriginalName(),
+                $pathKhs,
+                $fileKhs->getClientOriginalName()
             );
 
             return redirect()
                 ->route('mahasiswa.pengajuan.show', $pengajuan)
-                ->with('success', "Pengajuan cuti {$pengajuan->kode_pengajuan} berhasil dikirim ke DPA, Kaprodi, dan Dekan secara paralel.");
+                ->with('success', "Pengajuan cuti {$pengajuan->kode_pengajuan} beserta berkas syarat (Surat Izin Ortu, KTM, KHS) berhasil dikirim untuk persetujuan terpadu Pimpinan Akademik (DPA, Koorprodi, Dekan).");
         } catch (DomainException $e) {
-            Storage::disk('public')->delete($path);
+            Storage::disk('public')->delete([$pathIzin, $pathKtm, $pathKhs]);
 
             return back()->withInput()->with('error', $e->getMessage());
         }
@@ -144,10 +174,57 @@ class MahasiswaController extends Controller
                 return back()->with('success', 'Seluruh unit (Perpustakaan, Laboratorium, Fakultas) bebas tanggungan. Virtual Account SPP 25% telah diterbitkan.');
             }
 
-            return back()->with('error', 'Pengecekan ulang selesai: masih terdapat tanggungan unit yang berstatus aktif. Selesaikan tanggungan lalu cek ulang kembali.');
+            return back()->with('error', 'Pengecekan ulang selesai: masih terdapat tanggungan unit yang berstatus aktif. Unggah Surat Bebas Tanggungan (PDF) agar diverifikasi dan diubah statusnya oleh Admin SIAKAD.');
         } catch (DomainException $e) {
             return back()->with('error', $e->getMessage());
         }
+    }
+
+    public function unggahSuratBebasTanggungan(Request $request, PengajuanCuti $pengajuan, TanggunganUnit $tanggungan): RedirectResponse
+    {
+        Gate::authorize('view', $pengajuan);
+
+        $request->validate([
+            'surat_bebas' => ['required', 'file', 'mimes:pdf', 'mimetypes:application/pdf', 'max:2048'],
+        ], [
+            'surat_bebas.required' => 'Surat Bebas Tanggungan (PDF) wajib dipilih.',
+            'surat_bebas.mimes' => 'Surat Bebas Tanggungan harus berformat PDF.',
+            'surat_bebas.mimetypes' => 'Tipe MIME file harus application/pdf.',
+            'surat_bebas.max' => 'Ukuran file Surat Bebas Tanggungan maksimal 2 MB.',
+        ]);
+
+        $file = $request->file('surat_bebas');
+        $path = $file->store('surat_bebas_tanggungan', 'public');
+
+        try {
+            $this->workflow->unggahSuratBebasTanggungan(
+                $pengajuan,
+                $tanggungan,
+                $path,
+                $file->getClientOriginalName(),
+                $request->user()
+            );
+
+            return back()->with('success', "Surat Bebas Tanggungan unit {$tanggungan->unitLabel()} berhasil diunggah. Menunggu verifikasi dan perubahan status oleh Admin SIAKAD.");
+        } catch (DomainException $e) {
+            Storage::disk('public')->delete($path);
+
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    public function unduhSuratBebasTanggungan(TanggunganUnit $tanggungan)
+    {
+        $profile = Auth::user()->mahasiswaProfile()->firstOrFail();
+        if ($tanggungan->mahasiswa_profile_id !== $profile->id) {
+            abort(403);
+        }
+
+        if (!$tanggungan->surat_bebas_path || !Storage::disk('public')->exists($tanggungan->surat_bebas_path)) {
+            abort(404, 'Surat Bebas Tanggungan tidak ditemukan.');
+        }
+
+        return Storage::disk('public')->download($tanggungan->surat_bebas_path, $tanggungan->surat_bebas_nama);
     }
 
     public function unduhSuratCuti(PengajuanCuti $pengajuan): Response
@@ -175,13 +252,25 @@ class MahasiswaController extends Controller
 
     public function unduhSuratIzin(PengajuanCuti $pengajuan)
     {
+        return $this->unduhDokumenSyarat($pengajuan, 'izin');
+    }
+
+    public function unduhDokumenSyarat(PengajuanCuti $pengajuan, string $jenis)
+    {
         Gate::authorize('view', $pengajuan);
 
-        if (!$pengajuan->surat_izin_ortu_path || !Storage::disk('public')->exists($pengajuan->surat_izin_ortu_path)) {
-            abort(404, 'Dokumen Surat Izin Orang Tua tidak ditemukan.');
+        [$path, $nama, $label] = match ($jenis) {
+            'izin' => [$pengajuan->surat_izin_ortu_path, $pengajuan->surat_izin_ortu_nama, 'Surat Izin Orang Tua'],
+            'ktm' => [$pengajuan->ktm_path, $pengajuan->ktm_nama, 'Kartu Tanda Mahasiswa (KTM)'],
+            'khs' => [$pengajuan->khs_path, $pengajuan->khs_nama, 'Kartu Hasil Studi (KHS)'],
+            default => abort(404),
+        };
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404, "Dokumen {$label} tidak ditemukan.");
         }
 
-        return Storage::disk('public')->download($pengajuan->surat_izin_ortu_path, $pengajuan->surat_izin_ortu_nama);
+        return Storage::disk('public')->download($path, $nama);
     }
 
     public function aktifKembaliIndex(): View

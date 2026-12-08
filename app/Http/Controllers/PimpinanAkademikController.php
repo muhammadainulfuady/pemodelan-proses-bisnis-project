@@ -30,7 +30,7 @@ class PimpinanAkademikController extends Controller
                     $q->where('dpa_id', $user->id);
                 } elseif ($user->role === User::ROLE_KAPRODI) {
                     $q->where('prodi', $user->prodi);
-                } elseif ($user->role === User::ROLE_DEKAN) {
+                } elseif (in_array($user->role, [User::ROLE_PIMPINAN, User::ROLE_DEKAN], true)) {
                     $q->where('fakultas', $user->fakultas);
                 }
             })
@@ -38,23 +38,23 @@ class PimpinanAkademikController extends Controller
 
         $semua = $query->get();
 
-        $menungguSaya = $semua->filter(function (PengajuanCuti $p) use ($user) {
+        $menungguSaya = $semua->filter(function (PengajuanCuti $p) {
             if ($p->status !== PengajuanCuti::STATUS_MENUNGGU_AKADEMIK) {
                 return false;
             }
-            $mine = $p->persetujuanAkademiks->firstWhere('role_penyetuju', $user->role);
+            $persetujuan = $p->persetujuanAkademiks->first();
 
-            return $mine && $mine->status === PersetujuanAkademik::STATUS_MENUNGGU;
+            return $persetujuan && $persetujuan->status === PersetujuanAkademik::STATUS_MENUNGGU;
         });
 
-        $riwayat = $semua->filter(function (PengajuanCuti $p) use ($user) {
-            $mine = $p->persetujuanAkademiks->firstWhere('role_penyetuju', $user->role);
+        $riwayat = $semua->filter(function (PengajuanCuti $p) {
+            $persetujuan = $p->persetujuanAkademiks->first();
 
-            return $mine && $mine->status !== PersetujuanAkademik::STATUS_MENUNGGU;
+            return $persetujuan && $persetujuan->status !== PersetujuanAkademik::STATUS_MENUNGGU;
         });
 
-        // Tembusan digital untuk Kaprodi & Dekan
-        $tembusanSurat = in_array($user->role, [User::ROLE_KAPRODI, User::ROLE_DEKAN], true)
+        // Tembusan digital untuk Pimpinan Akademik
+        $tembusanSurat = in_array($user->role, [User::ROLE_PIMPINAN, User::ROLE_KAPRODI, User::ROLE_DEKAN], true)
             ? ArsipSuratCuti::with(['pengajuanCuti.mahasiswaProfile.user', 'pengesah'])
                 ->whereNotNull('tembusan_fakultas_at')
                 ->whereHas('pengajuanCuti.mahasiswaProfile', function ($q) use ($user) {
@@ -84,7 +84,7 @@ class PimpinanAkademikController extends Controller
             'aktivitasLogs.actor',
         ]);
 
-        $persetujuanSaya = $pengajuan->persetujuanAkademiks->firstWhere('role_penyetuju', $user->role);
+        $persetujuanSaya = $pengajuan->persetujuanAkademiks->first();
         $bisaPutuskan = Gate::allows('decideAcademic', $pengajuan)
             && $persetujuanSaya
             && $persetujuanSaya->status === PersetujuanAkademik::STATUS_MENUNGGU;
@@ -110,10 +110,10 @@ class PimpinanAkademikController extends Controller
             );
 
             $msg = match ($updated->status) {
-                PengajuanCuti::STATUS_DITOLAK_FAKULTAS => "Pengajuan {$updated->kode_pengajuan} ditolak. Status pengajuan menjadi Ditolak Fakultas dan notifikasi telah dikirim ke mahasiswa.",
-                PengajuanCuti::STATUS_MENUNGGU_TANGGUNGAN => "Seluruh pimpinan akademik telah menyetujui {$updated->kode_pengajuan}. Sistem mengecek unit terintegrasi dan menemukan tanggungan yang harus diselesaikan mahasiswa.",
-                PengajuanCuti::STATUS_MENUNGGU_VA_CUTI => "Seluruh pimpinan akademik telah menyetujui {$updated->kode_pengajuan} dan mahasiswa bebas tanggungan. VA SPP 25% otomatis diterbitkan.",
-                default => "Keputusan persetujuan untuk {$updated->kode_pengajuan} berhasil disimpan. Menunggu pimpinan akademik lainnya.",
+                PengajuanCuti::STATUS_DITOLAK_FAKULTAS => "Pengajuan {$updated->kode_pengajuan} ditolak oleh Pimpinan Akademik (DPA, Koorprodi, Dekan). Status pengajuan menjadi Ditolak Fakultas dan notifikasi dikirim ke mahasiswa.",
+                PengajuanCuti::STATUS_MENUNGGU_TANGGUNGAN => "Persetujuan terpadu Pimpinan Akademik (DPA, Koorprodi, Dekan) untuk {$updated->kode_pengajuan} berhasil disimpan. Sistem menemukan tanggungan unit aktif; menunggu mahasiswa mengunggah Surat Bebas Tanggungan.",
+                PengajuanCuti::STATUS_MENUNGGU_VA_CUTI => "Persetujuan terpadu Pimpinan Akademik (DPA, Koorprodi, Dekan) untuk {$updated->kode_pengajuan} berhasil disimpan dan mahasiswa bebas tanggungan. VA SPP 25% otomatis diterbitkan.",
+                default => "Keputusan persetujuan untuk {$updated->kode_pengajuan} berhasil disimpan.",
             };
 
             return redirect()->route('akademik.dashboard')->with('success', $msg);
@@ -124,12 +124,24 @@ class PimpinanAkademikController extends Controller
 
     public function unduhSuratIzin(PengajuanCuti $pengajuan)
     {
+        return $this->unduhDokumenSyarat($pengajuan, 'izin');
+    }
+
+    public function unduhDokumenSyarat(PengajuanCuti $pengajuan, string $jenis)
+    {
         Gate::authorize('view', $pengajuan);
 
-        if (!$pengajuan->surat_izin_ortu_path || !Storage::disk('public')->exists($pengajuan->surat_izin_ortu_path)) {
-            abort(404, 'Dokumen Surat Izin Orang Tua tidak ditemukan.');
+        [$path, $nama, $label] = match ($jenis) {
+            'izin' => [$pengajuan->surat_izin_ortu_path, $pengajuan->surat_izin_ortu_nama, 'Surat Izin Orang Tua'],
+            'ktm' => [$pengajuan->ktm_path, $pengajuan->ktm_nama, 'Kartu Tanda Mahasiswa (KTM)'],
+            'khs' => [$pengajuan->khs_path, $pengajuan->khs_nama, 'Kartu Hasil Studi (KHS)'],
+            default => abort(404),
+        };
+
+        if (!$path || !Storage::disk('public')->exists($path)) {
+            abort(404, "Dokumen {$label} tidak ditemukan.");
         }
 
-        return Storage::disk('public')->download($pengajuan->surat_izin_ortu_path, $pengajuan->surat_izin_ortu_nama);
+        return Storage::disk('public')->download($path, $nama);
     }
 }

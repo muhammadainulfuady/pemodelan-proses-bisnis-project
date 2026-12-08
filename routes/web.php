@@ -30,11 +30,15 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->name('mahasiswa.')->group(function () {
     Route::get('/', [MahasiswaController::class, 'dashboard'])->name('dashboard');
     Route::get('/pengajuan/baru', [MahasiswaController::class, 'createPengajuan'])->name('pengajuan.create');
+    Route::get('/pengajuan/template-surat-izin', [MahasiswaController::class, 'unduhTemplateSuratIzin'])->name('pengajuan.template-izin');
     Route::post('/pengajuan', [MahasiswaController::class, 'storePengajuan'])->name('pengajuan.store');
     Route::get('/pengajuan/{pengajuan}', [MahasiswaController::class, 'showPengajuan'])->name('pengajuan.show');
     Route::post('/pengajuan/{pengajuan}/cek-ulang-tanggungan', [MahasiswaController::class, 'cekUlangTanggungan'])->name('pengajuan.cek-ulang');
+    Route::post('/pengajuan/{pengajuan}/tanggungan/{tanggungan}/unggah-surat', [MahasiswaController::class, 'unggahSuratBebasTanggungan'])->name('pengajuan.unggah-bebas');
+    Route::get('/tanggungan/{tanggungan}/surat-bebas', [MahasiswaController::class, 'unduhSuratBebasTanggungan'])->name('tanggungan.unduh-surat');
     Route::get('/pengajuan/{pengajuan}/surat-cuti', [MahasiswaController::class, 'unduhSuratCuti'])->name('pengajuan.unduh-surat');
     Route::get('/pengajuan/{pengajuan}/surat-izin', [MahasiswaController::class, 'unduhSuratIzin'])->name('pengajuan.unduh-izin');
+    Route::get('/pengajuan/{pengajuan}/dokumen/{jenis}', [MahasiswaController::class, 'unduhDokumenSyarat'])->name('pengajuan.unduh-dokumen');
 
     // Simulasi Bayar VA via Bank Mitra
     Route::post('/tagihan/{tagihan}/simulasi-bayar', [PaymentGatewayController::class, 'simulasiBayarMahasiswa'])->name('tagihan.simulasi-bayar');
@@ -47,12 +51,13 @@ Route::middleware(['auth', 'role:mahasiswa'])->prefix('mahasiswa')->name('mahasi
     Route::post('/krs', [MahasiswaController::class, 'storeKrs'])->name('krs.store');
 });
 
-// Role 2, 3, 4: Pimpinan Akademik (DPA, Kaprodi, Dekan)
-Route::middleware(['auth', 'role:dpa,kaprodi,dekan'])->prefix('akademik')->name('akademik.')->group(function () {
+// Role 2: Pimpinan Akademik Terpadu (DPA, Koorprodi, Dekan dijadikan 1 persetujuan)
+Route::middleware(['auth', 'role:pimpinan_akademik,dpa,kaprodi,dekan'])->prefix('akademik')->name('akademik.')->group(function () {
     Route::get('/', [PimpinanAkademikController::class, 'dashboard'])->name('dashboard');
     Route::get('/pengajuan/{pengajuan}', [PimpinanAkademikController::class, 'show'])->name('show');
     Route::post('/pengajuan/{pengajuan}/putuskan', [PimpinanAkademikController::class, 'putuskan'])->name('putuskan');
     Route::get('/pengajuan/{pengajuan}/surat-izin', [PimpinanAkademikController::class, 'unduhSuratIzin'])->name('unduh-izin');
+    Route::get('/pengajuan/{pengajuan}/dokumen/{jenis}', [PimpinanAkademikController::class, 'unduhDokumenSyarat'])->name('unduh-dokumen');
 });
 
 // Role 5: Kepala BAKK
@@ -67,11 +72,13 @@ Route::middleware(['auth', 'role:kepala_bakk'])->prefix('bakk')->name('bakk.')->
 Route::middleware(['auth', 'role:admin_siakad'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminSiakadController::class, 'dashboard'])->name('dashboard');
     Route::get('/pengajuan/{pengajuan}', [AdminSiakadController::class, 'showPengajuan'])->name('pengajuan.show');
+    Route::get('/pengajuan/{pengajuan}/dokumen/{jenis}', [AdminSiakadController::class, 'unduhDokumenSyarat'])->name('pengajuan.unduh-dokumen');
     Route::post('/pengajuan/{pengajuan}/toggle-masa-cuti', [AdminSiakadController::class, 'toggleMasaCutiSelesai'])->name('pengajuan.toggle-masa-cuti');
 
     Route::get('/tanggungan', [AdminSiakadController::class, 'tanggunganIndex'])->name('tanggungan.index');
     Route::post('/tanggungan', [AdminSiakadController::class, 'tanggunganStore'])->name('tanggungan.store');
     Route::patch('/tanggungan/{tanggungan}/toggle', [AdminSiakadController::class, 'tanggunganToggle'])->name('tanggungan.toggle');
+    Route::get('/tanggungan/{tanggungan}/surat-bebas', [AdminSiakadController::class, 'unduhSuratBebasTanggungan'])->name('tanggungan.unduh-surat');
 
     Route::get('/mahasiswa', [AdminSiakadController::class, 'mahasiswaIndex'])->name('mahasiswa.index');
     Route::put('/mahasiswa/{profile}', [AdminSiakadController::class, 'mahasiswaUpdate'])->name('mahasiswa.update');

@@ -16,7 +16,7 @@ class DashboardController extends Controller
 
         return match ($user->role) {
             User::ROLE_MAHASISWA => redirect()->route('mahasiswa.dashboard'),
-            User::ROLE_DPA, User::ROLE_KAPRODI, User::ROLE_DEKAN => redirect()->route('akademik.dashboard'),
+            User::ROLE_PIMPINAN, User::ROLE_DPA, User::ROLE_KAPRODI, User::ROLE_DEKAN => redirect()->route('akademik.dashboard'),
             User::ROLE_KEPALA_BAKK => redirect()->route('bakk.dashboard'),
             User::ROLE_ADMIN_SIAKAD => redirect()->route('admin.dashboard'),
             default => redirect()->route('login'),

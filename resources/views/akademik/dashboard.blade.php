@@ -28,8 +28,8 @@
     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
             <div>
-                <h3 class="text-sm font-semibold text-slate-900">Antrean Persetujuan Cuti ({{ $user->roleLabel() }})</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Persetujuan berjalan secara paralel bersama DPA, Kaprodi, dan Dekan.</p>
+                <h3 class="text-sm font-semibold text-slate-900">Antrean Persetujuan Terpadu (DPA, Koorprodi, Dekan)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Persetujuan DPA, Koordinator Program Studi, dan Dekan dijadikan 1 keputusan terpadu.</p>
             </div>
             <span class="text-xs font-medium text-slate-600">{{ $menungguSaya->count() }} pengajuan</span>
         </div>
@@ -41,7 +41,7 @@
                         <th class="px-6 py-3.5 text-left font-medium">Kode</th>
                         <th class="px-6 py-3.5 text-left font-medium">Mahasiswa</th>
                         <th class="px-6 py-3.5 text-left font-medium">Periode</th>
-                        <th class="px-6 py-3.5 text-left font-medium">Status Paralel</th>
+                        <th class="px-6 py-3.5 text-left font-medium">Status Persetujuan</th>
                         <th class="px-6 py-3.5 text-right font-medium">Aksi</th>
                     </tr>
                 </thead>
@@ -58,7 +58,7 @@
                                 <div class="flex flex-wrap gap-1.5 text-xs">
                                     @foreach($p->persetujuanAkademiks as $pa)
                                         <span class="px-2 py-0.5 rounded font-medium {{ $pa->status === 'disetujui' ? 'bg-emerald-50 text-emerald-700' : ($pa->status === 'ditolak' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600') }}">
-                                            {{ strtoupper($pa->role_penyetuju) }}: {{ ucfirst($pa->status) }}
+                                            {{ $pa->roleLabel() }}: {{ ucfirst($pa->status) }}
                                         </span>
                                     @endforeach
                                 </div>
@@ -98,7 +98,7 @@
                 </thead>
                 <tbody class="divide-y divide-slate-100 bg-white">
                     @forelse($riwayat as $p)
-                        @php $mine = $p->persetujuanAkademiks->firstWhere('role_penyetuju', $user->role); @endphp
+                        @php $mine = $p->persetujuanAkademiks->first(); @endphp
                         <tr class="hover:bg-slate-50/70">
                             <td class="px-6 py-4 font-medium text-slate-900">{{ $p->kode_pengajuan }}</td>
                             <td class="px-6 py-4 text-slate-700">{{ $p->mahasiswaProfile->user->name }} ({{ $p->mahasiswaProfile->nim }})</td>
